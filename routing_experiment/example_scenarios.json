@@ -1,0 +1,25 @@
+[
+  {
+    "scenario_id": "synthetic_compaction_shape",
+    "steps": [
+      {
+        "phase": "pre_compaction",
+        "kind": "agent",
+        "messages": [
+          {"role": "system", "content": "You are analyzing a synthetic coding task. Keep answers brief."},
+          {"role": "user", "content": "The target file is solver.py and the required constant is 17. Restate the requirement."}
+        ],
+        "options": {"temperature": 0, "max_tokens": 64}
+      },
+      {
+        "phase": "post_compaction",
+        "kind": "agent",
+        "messages": [
+          {"role": "system", "content": "You are analyzing a synthetic coding task. Keep answers brief."},
+          {"role": "user", "content": "Earlier task summary: the target file is solver.py and the required constant is 17. What file should change?"}
+        ],
+        "options": {"temperature": 0, "max_tokens": 64}
+      }
+    ]
+  }
+]
