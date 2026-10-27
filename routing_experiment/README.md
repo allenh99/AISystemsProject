@@ -32,4 +32,46 @@ Every repeat adds a unique marker at the start of the first message, stable acro
 
 Build a Pi adapter that captures actual pre/post compaction requests and the summary-generation call. Feed those request snapshots through this runner for controlled replay, then connect an agent harness and task checker to measure live task success. Use longer stable prefixes than the tiny example and verify both endpoints expose cache-read and billed-cost metadata before drawing a conclusion.
 
+## Small CompactBench pilot through Pi
+
+`compactbench_pi.py` adds a **separate**, executable pilot using two bundled
+public CompactBench starter cases. It serializes each historical transcript as
+quoted data in a Pi prompt, sends one more turn, triggers Pi's manual `compact`
+RPC command, then asks one exact-substring recall question. It records Pi's
+pre/post cache-read usage, compaction token estimates, recall result, and Pi's
+estimated total model cost. This is an **adaptation** of CompactBench, not its
+official scoring harness or a coding-task success test. The very short starter
+cases may be below a provider's prompt-cache minimum, so a zero cache read is
+not evidence that compaction flushed a cache. The companion
+[`compactbench_cases/README.md`](compactbench_cases/README.md) records case
+provenance and how to generate alternatives.
+
+Inspect the plan without Pi or API keys:
+
+```sh
+python3 -m routing_experiment.compactbench_pi
+```
+
+To run later, install/configure Pi, set `OPENROUTER_API_KEY`, and use an exact
+model ID listed by `pi --list-models`:
+
+```sh
+python3 -m routing_experiment.compactbench_pi \
+  --execute --provider openrouter --model YOUR_MODEL_ID \
+  --output /tmp/compactbench-pi-pilot.json
+```
+
+The pilot starts Pi with tools and discovered resources disabled, and uses a
+temporary project setting of `keepRecentTokens=0` to make the manual boundary
+observable. The number of post-compaction tokens remains an observation, not
+an exact setting. A run makes three agent requests and one summarization
+request per case. It does not save keys or overwrite an existing report. A
+`.jsonl` companion file saves each completed case before the next starts.
+
+**Before the provider-switching cost study:** reconcile Pi's cost estimate with
+actual OpenRouter generation charges; add a controlled A/B provider route at
+the same compacted state; and use longer sessions that actually qualify for
+prompt caching. The original replay runner still handles configurable model
+comparisons, while this pilot validates real Pi compaction and recall.
+
 API references: [OpenRouter chat completion](https://openrouter.ai/docs/api/api-reference/chat/send-chat-completion-request), [generation metadata](https://openrouter.ai/docs/api/api-reference/generations/get-generation), [provider routing](https://openrouter.ai/docs/guides/routing/provider-selection), [prompt caching](https://openrouter.ai/docs/guides/best-practices/prompt-caching).
