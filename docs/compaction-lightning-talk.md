@@ -1,79 +1,70 @@
 # Lightning talk: Compaction-aware provider switching
 
-**Length:** five slides, about 2–3 minutes. **Status:** proposal and working
-pilot code; no live cost or accuracy results yet.
+**Format:** 3 slides. **Target:** about 3 minutes at a normal speaking pace,
+leaving roughly 1 minute under the strict 4-minute limit. **Status:** proposed
+experiment and offline-tested pilot; no live results yet.
 
-## Slide 1 — Research question and value
-
-**On slide**
-
-- Can a coding agent switch providers after compaction and spend less per task?
-- Cost is the primary outcome; correct task completion is required.
-
-**Say:** “Long coding sessions repeatedly send growing context to a model.
-Prompt caching can lower that bill, but switching providers may lose the
-discount. We want to test whether compaction, which shortens the context,
-creates a cheaper point to switch.”
-
-## Slide 2 — What happens at compaction
+## Slide 1 — The cost question (about 50 seconds)
 
 **On slide**
 
-`long conversation → Pi summary + retained recent turns → next model request`
+- Long coding sessions repeatedly send growing context to a model.
+- Prompt caching reduces that cost, but switching providers can lose cache reuse.
+- **Question:** Is the moment after compaction a cheaper time to switch?
 
-- Some stable prompt prefix may still be cached.
-- Remembered facts and cached tokens are different measurements.
+**Say:** “Our project is about the cost of a coding agent's long sessions.
+As the conversation grows, each model call can resend a lot of context.
+Providers may discount input they have cached, which makes switching providers
+potentially expensive. Pi periodically compacts older history into a summary,
+so the next request is shorter. Our hypothesis is that this may create a point
+where switching to a cheaper provider saves money. We need to test that, because
+compaction does not necessarily erase every cached prefix.”
 
-**Say:** “Pi summarizes older history and keeps some recent turns. A provider
-cache is separate: it stores reusable prompt prefixes. We will measure the
-cache actually read after compaction, not assume that compaction resets it.”
-
-## Slide 3 — Benchmarks and experiment
-
-**On slide**
-
-- **Pilot:** two public CompactBench cases, manual Pi compaction, recall probe.
-- **Main study:** longer coding tasks; compare fixed A, fixed B, sticky routing,
-  and a switch immediately after compaction.
-- Same task and exact model across provider arms.
-
-**Say:** “CompactBench gives us reproducible transcripts and questions with
-known answers. Our pilot feeds a small subset through Pi to verify the
-compaction boundary and recall logging. We then need longer coding sessions to
-test provider-cache savings, because these short cases may not qualify for
-prompt caching.”
-
-## Slide 4 — Measurements
+## Slide 2 — How we will test it (about 70 seconds)
 
 **On slide**
 
-| Main outcome | Checks and explanation |
+`Pi session → manual compaction → stay on A or switch to B`
+
+- **Pilot:** public CompactBench transcripts and recall questions.
+- **Main comparison:** fixed A, fixed B, sticky routing, and switch after
+  compaction on the same tasks and exact model.
+- Candidate real coding tasks: a small SWE-EVO subset.
+
+**Say:** “We have a small pilot using two public CompactBench cases. Each case
+provides a transcript and a question with a known answer. Our runner is set up
+to feed that transcript to Pi, trigger manual compaction, and check whether the
+answer survives. That checks the memory side of the experiment. For the cost question,
+we need longer coding sessions that produce meaningful prompt-cache activity.
+We will run matched tasks with the same model and compare staying on one
+provider with switching immediately after compaction. Fixed and sticky routing
+are necessary baselines: if one fixed provider is cheapest, the switching rule
+has not earned its complexity.”
+
+## Slide 3 — What we will measure and where we are (about 65 seconds)
+
+**On slide**
+
+| Primary outcome | Supporting measurements |
 | --- | --- |
-| Actual dollars per successful task | Task success, compaction cost, retries |
-| Cache reads before/after compaction | Cached input tokens and share of prompt |
-| Time | Total task time and first-token delay |
+| **Actual billed dollars per successful task** | Cached input tokens before/after compaction; recall and task success; task time |
 
-**Say:** “The main comparison is actual billed cost, including the
-summarization call. We will also report task success and time so a cheaper but
-failed run is not treated as a win. Cached-token counts explain where any
-savings came from.”
+- Working code: request replay, A/B cost comparison, and offline-tested Pi pilot.
+- Next gate: verify live cache and billing fields; then run longer paired tasks.
+- **No experimental result yet.**
 
-## Slide 5 — Current status and next decisions
-
-**On slide**
-
-- Built request replay, cost summaries, and configurable A/B comparison.
-- Added an offline-tested Pi/CompactBench pilot; live API run is pending keys.
-- Next: verify endpoint cache telemetry, run longer paired tasks, then test the
-  compaction-aware switch rule.
-
-**Say:** “We have code to compare candidates and a pilot that calls Pi's real
-manual compaction. We have not measured the hypothesis yet. The next gate is
-checking that both provider endpoints report cache reads and actual charges;
-then we can run paired task comparisons.”
+**Say:** “Cost is the main metric, including the compaction call, retries, and
+failed attempts. We will also check that tasks still succeed, because a cheaper
+failed run is not useful. Cached-token counts before and after compaction help
+explain the bill; recall questions check that Pi kept important information.
+The current code supports request replay and A/B comparisons, and the Pi pilot
+has passed offline tests. We have not run a live provider comparison yet. The
+next step is to verify that both endpoints report actual charges and cache
+reads, then run longer paired tasks.”
 
 ## Sources for notes
 
 - [CompactBench public repository](https://github.com/compactbench/compactbench)
+- [SWE-EVO dataset](https://huggingface.co/datasets/Fsoft-AIC/SWE-EVO)
 - [Pi compaction reference](https://pi.dev/docs/latest/compaction)
 - [OpenRouter prompt caching and usage fields](https://openrouter.ai/docs/guides/best-practices/prompt-caching)
