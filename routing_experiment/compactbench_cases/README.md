@@ -7,6 +7,8 @@ version 0.2.0, commit `b2bb0e2254010e7842801b9101e56fd9a6542615`:
 - `tests/fixtures/cases/buried_constraint_starter_v1_seed42_medium.json`
 - `tests/fixtures/cases/decision_override_starter_v1_seed42_medium.json`
 
+The upstream license text is included as [`LICENSE`](LICENSE).
+
 They are a tiny public practice subset, not the hidden ranked benchmark. The
 runner sends only `transcript.turns[*].role/content` to Pi; tags, ground truth,
 and expected answers remain local for scoring.
