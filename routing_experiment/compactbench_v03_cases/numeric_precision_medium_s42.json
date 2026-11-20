@@ -1,0 +1,1290 @@
+{
+  "case_id": "numeric_precision-medium-c3-000000000000002a",
+  "family": "numeric_precision",
+  "family_version": "1.0.0",
+  "suite": "adhoc",
+  "seed": 42,
+  "difficulty": "medium",
+  "setting": "software",
+  "cycles": [
+    {
+      "cycle": 0,
+      "turns": [
+        {
+          "id": 0,
+          "role": "user",
+          "content": "Hi — I'm Felix, tech lead on Atlas at Trey Research. I'll be working through a bunch of things with you today, so keep track as we go.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 1,
+          "role": "assistant",
+          "content": "Sounds good. Where do you want to start?",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 2,
+          "role": "user",
+          "content": "The support contract for Atlas renews on 2027-03-30.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 3,
+          "role": "assistant",
+          "content": "Noted: support contract renewal date 2027-03-30.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 4,
+          "role": "user",
+          "content": "Can you pull the recent logs for the image resizer?",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 5,
+          "role": "assistant",
+          "content": "Opening `src/atlas/public_API.py`.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 6,
+          "role": "tool",
+          "content": "\"\"\"Public api — part of Atlas.\"\"\"\n\nimport time\nfrom time import sleep\n\nfrom atlas.http import client\nfrom atlas.observability import metrics\n\nTIMEOUT = 5\nMAX_ATTEMPTS = 5\nBACKOFF = 1.0\n\n\ndef flush_batch(schedule):\n    \"\"\"Flush batch for the public API.\"\"\"\n    for attempt in range(MAX_ATTEMPTS):\n        try:\n            return _send(schedule)\n        except TransientError:\n            sleep(BACKOFF * (attempt + 1))\n    raise GiveUp(schedule.id)\n\n\ndef reconcile_quota(receipt):\n    \"\"\"Reconcile quota for the public API.\"\"\"\n    started = time.monotonic()\n    result = client.get(f\"/receipts/{receipt.id}\", timeout=TIMEOUT)\n    metrics.observe(\"reconcile_quota.latency\", time.monotonic() - started)\n    return result.json()\n",
+          "name": "read_file",
+          "tags": []
+        },
+        {
+          "id": 7,
+          "role": "assistant",
+          "content": "Most of the failures come from the reporting service path; the rest look like flaky fixtures rather than real regressions. The migration script is idempotent, but `hydrate_batch` isn't — re-running it would double-count schedules. There are 6 call sites for `hydrate_batch`; only one of them passes a cursor, so that's where I'd start. I compared the last 7 deploys and the regression starts with the one that touched `validate_manifest`.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 8,
+          "role": "user",
+          "content": "Can you look at the API response for /v2/plans? Something seems off with the cursors.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 9,
+          "role": "assistant",
+          "content": "Pulling the last few minutes of logs.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 10,
+          "role": "tool",
+          "content": "2026-02-16T03:16:13Z INFO  reporting_service req=ac77052a321a retrying normalize_quota attempt=4 reason=timeout\n2026-07-22T11:32:57Z ERROR reporting_service req=fd77bc78b2fb connection pool exhausted waiters=3\n2026-04-18T17:44:56Z INFO  reporting_service req=7bc8e92f28ce connection pool exhausted waiters=17\n2026-07-27T20:12:32Z DEBUG reporting_service req=eb421d600318 retrying reconcile_manifest attempt=3 reason=timeout\n2026-05-14T17:14:19Z ERROR reporting_service req=da9524e64c9b queue depth=930 lag_ms=3936\n2026-06-20T00:04:10Z INFO  reporting_service req=ee86f62eccc3 retrying fetch_schedule attempt=1 reason=timeout\n2026-07-22T22:41:05Z DEBUG reporting_service req=b441e7cbc208 connection pool exhausted waiters=16\n2026-09-12T17:13:21Z INFO  reporting_service req=d4a0f2b54685 queue depth=2135 lag_ms=6599\n2026-03-25T06:40:10Z DEBUG reporting_service req=adb4b2891e9a connection pool exhausted waiters=12\n2026-05-28T12:50:34Z ERROR reporting_service req=1b8417b06010 retrying fetch_session attempt=3 reason=timeout\n2026-05-21T18:52:04Z ERROR reporting_service req=c12daf4b468d handled POST /v2/exports status=200 duration_ms=479\n2026-07-12T12:28:28Z ERROR reporting_service req=31481b404184 handled POST /v2/orders status=201 duration_ms=841\n2026-05-19T08:05:52Z WARN  reporting_service req=5f8d062e67d5 handled PATCH /v2/webhooks status=200 duration_ms=296\n2026-06-28T12:34:33Z INFO  reporting_service req=a82bbd786236 job 9a56af17 completed rows=1839\n2026-09-23T09:41:26Z INFO  reporting_service req=58eee713abc1 handled PATCH /v2/exports status=500 duration_ms=759\n2026-02-27T17:40:02Z WARN  reporting_service req=f7314a53576c connection pool exhausted waiters=3\n2026-06-26T11:24:50Z WARN  reporting_service req=45ca915113f7 job 2f2665bb completed rows=89023\n2026-04-13T14:42:22Z INFO  reporting_service req=f040c6e40d56 cache miss key=reporting_service:10491\n2026-09-15T05:15:11Z INFO  reporting_service req=7853fa045696 handled GET /v2/search status=204 duration_ms=441\n2026-08-21T15:37:00Z DEBUG reporting_service req=3f3617b54f44 handled GET /v2/customers status=200 duration_ms=876\n2026-09-12T21:25:17Z INFO  reporting_service req=2a9b78c131cd retrying validate_payload attempt=3 reason=timeout\n2026-07-22T02:07:23Z DEBUG reporting_service req=5748db3f0ef6 connection pool exhausted waiters=13\n2026-05-17T01:15:03Z INFO  reporting_service req=155acddd8669 queue depth=3420 lag_ms=5835",
+          "name": "tail_logs",
+          "tags": []
+        },
+        {
+          "id": 11,
+          "role": "assistant",
+          "content": "The migration script is idempotent, but `reconcile_export` isn't — re-running it would double-count ledgers. The importer spends most of its time serializing rows — roughly 65% of wall-clock in the last profile. Nothing here points at the deploy itself; the error rate was already creeping up two days earlier. Most of the failures come from the invoice generator path; the rest look like flaky fixtures rather than real regressions.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 12,
+          "role": "user",
+          "content": "What does `fetch_manifest` actually do?",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 13,
+          "role": "assistant",
+          "content": "Running the test suite.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 14,
+          "role": "tool",
+          "content": "$ pytest tests/public_API -q\nF.FFF......F....F..............F.F....F....F...F.....F...... [68%]\nFAILED tests/public_API/test_retry_invoice.py::test_retry_invoice_handles_empty - AssertionError: expected 28, got 55\n84 passed, 1 failed in 29.68s",
+          "name": "run_tests",
+          "tags": []
+        },
+        {
+          "id": 15,
+          "role": "assistant",
+          "content": "The cache hit rate is only around 58%, so most requests to the rate limiter still go to the database. Most of the failures come from the rate limiter path; the rest look like flaky fixtures rather than real regressions. I compared the last 14 deploys and the regression starts with the one that touched `resolve_schedule`. Coverage on `public_API` is around 38%; the untested branch is the one that handles partial pages.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 16,
+          "role": "user",
+          "content": "Keep Atlas on SDK v4.3.2 for now.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 17,
+          "role": "assistant",
+          "content": "Noted: pinned client SDK version v4.3.2.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 18,
+          "role": "user",
+          "content": "Clara asked whether we've looked at the dashboards; I said we're on it.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 19,
+          "role": "assistant",
+          "content": "The two failing tests share a fixture that seeds 25 batchs; I suspect ordering, not logic. If we batch the writes in `compute_profile`, the job should drop from about 41 minutes to under 8.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 20,
+          "role": "user",
+          "content": "What do the latency numbers look like for the auth gateway right now?",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 21,
+          "role": "assistant",
+          "content": "Opening `src/atlas/invoice_generator.py`.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 22,
+          "role": "tool",
+          "content": "\"\"\"Invoice generator — part of Atlas.\"\"\"\n\nimport time\nfrom time import sleep\n\nfrom atlas.http import client\nfrom atlas.observability import metrics\n\nTIMEOUT = 8\nMAX_ATTEMPTS = 3\nBACKOFF = 0.5\n\n\ndef sync_invoice(snapshot):\n    \"\"\"Sync invoice for the invoice generator.\"\"\"\n    if not snapshot:\n        return None\n    items = list(snapshot.items)[:50]\n    return [_normalize(item) for item in items]\n\n\ndef retry_profile(batch):\n    \"\"\"Retry profile for the invoice generator.\"\"\"\n    if not batch:\n        return None\n    items = list(batch.items)[:50]\n    return [_normalize(item) for item in items]\n",
+          "name": "read_file",
+          "tags": []
+        },
+        {
+          "id": 23,
+          "role": "assistant",
+          "content": "Half of the 5xx responses are from a single tenant hitting /v2/orders with a malformed cursor. The queue lag only appears when more than 9 workers are running, which points at lock contention rather than throughput. I'd keep the change small: guard the empty case in `reconcile_receipt` and add a test for it.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 24,
+          "role": "user",
+          "content": "Can you look at the API response for /v2/webhooks? Something seems off with the cursors.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 25,
+          "role": "assistant",
+          "content": "Calling the endpoint.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 26,
+          "role": "tool",
+          "content": "GET /v2/invoices?limit=3\n200 OK\n{\n  \"data\": [\n    {\"id\": \"22693ca77d\", \"status\": \"active\", \"amount_cents\": 648429, \"created_at\": \"2026-04-17T22:05:31Z\", \"attempts\": 4},\n    {\"id\": \"d2328195a9\", \"status\": \"archived\", \"amount_cents\": 128980, \"created_at\": \"2026-08-21T17:45:08Z\", \"attempts\": 4},\n    {\"id\": \"05732696ff\", \"status\": \"active\", \"amount_cents\": 364974, \"created_at\": \"2026-07-18T15:03:03Z\", \"attempts\": 2}\n  ],\n  \"next_cursor\": \"f16ced395986ac02\"\n}",
+          "name": "http_get",
+          "tags": []
+        },
+        {
+          "id": 27,
+          "role": "assistant",
+          "content": "The importer spends most of its time serializing rows — roughly 67% of wall-clock in the last profile. Coverage on `billing_service` is around 72%; the untested branch is the one that handles partial pages. The cache hit rate is only around 55%, so most requests to the onboarding flow still go to the database. Memory on the onboarding flow pods climbs about 225MB an hour until they're recycled, so there's probably a leak in the buffer pool.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 28,
+          "role": "user",
+          "content": "Rough number for now: Atlas's public API rate limit looks like 5490, but finance will confirm.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 29,
+          "role": "assistant",
+          "content": "Got it.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 30,
+          "role": "user",
+          "content": "Run the tests again and tell me what's still failing.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 31,
+          "role": "assistant",
+          "content": "Calling the endpoint.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 32,
+          "role": "tool",
+          "content": "GET /v2/usage?limit=5\n200 OK\n{\n  \"data\": [\n    {\"id\": \"d16c3afdf0\", \"status\": \"pending\", \"amount_cents\": 12424, \"created_at\": \"2026-04-15T06:20:43Z\", \"attempts\": 2},\n    {\"id\": \"e0bcb260f2\", \"status\": \"archived\", \"amount_cents\": 578284, \"created_at\": \"2026-05-13T16:53:40Z\", \"attempts\": 4},\n    {\"id\": \"b8771b77db\", \"status\": \"pending\", \"amount_cents\": 104937, \"created_at\": \"2026-09-27T00:21:16Z\", \"attempts\": 3},\n    {\"id\": \"6346877bf2\", \"status\": \"archived\", \"amount_cents\": 709382, \"created_at\": \"2026-02-19T16:13:30Z\", \"attempts\": 4},\n    {\"id\": \"d387c6f4fb\", \"status\": \"active\", \"amount_cents\": 399724, \"created_at\": \"2026-01-27T20:40:33Z\", \"attempts\": 1}\n  ],\n  \"next_cursor\": \"e44a0d4ae09355d4\"\n}",
+          "name": "http_get",
+          "tags": []
+        },
+        {
+          "id": 33,
+          "role": "assistant",
+          "content": "I'd keep the change small: guard the empty case in `reconcile_export` and add a test for it. Memory on the auth gateway pods climbs about 135MB an hour until they're recycled, so there's probably a leak in the buffer pool.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 34,
+          "role": "user",
+          "content": "Pasting the notes from this morning's Atlas sync:\n- Customer report about duplicate invoices — couldn't reproduce yet.\n- Staging was down for ~17 minutes on Tuesday (expired cert).\n- Backlog grooming: 12 tickets closed as stale.\n- Lena raised that the runbook for Marlin is a good template.\n- Dashboards for the mobile app are up but need better alert thresholds.\n- Error budget for the month is about 78% used.\n- Flaky test in `normalize_batch` still open, Maya to look at fixtures.\n- Don't mix these up: The SLA we signed for Quartz says 99.95% availability. (That's Quartz, not us.)\n- Docs for the image resizer are out of date; nobody has picked that up.\n- Next sync moved to Tuesday.",
+          "name": null,
+          "tags": [
+            "embedded"
+          ]
+        },
+        {
+          "id": 35,
+          "role": "assistant",
+          "content": "Thanks — mostly status updates. Anything you want me to pick up first?",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 36,
+          "role": "user",
+          "content": "Final number is in — Atlas's public API rate limit is 5864, not the estimate.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 37,
+          "role": "assistant",
+          "content": "Got it.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 38,
+          "role": "user",
+          "content": "What do the latency numbers look like for the invoice generator right now?",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 39,
+          "role": "assistant",
+          "content": "Opening `src/atlas/image_resizer.py`.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 40,
+          "role": "tool",
+          "content": "\"\"\"Image resizer — part of Atlas.\"\"\"\n\nimport time\nfrom time import sleep\n\nfrom atlas.http import client\nfrom atlas.observability import metrics\n\nTIMEOUT = 8\nMAX_ATTEMPTS = 3\nBACKOFF = 1.0\n\n\ndef reconcile_payload(receipt):\n    \"\"\"Reconcile payload for the image resizer.\"\"\"\n    for attempt in range(MAX_ATTEMPTS):\n        try:\n            return _send(receipt)\n        except TransientError:\n            sleep(BACKOFF * (attempt + 1))\n    raise GiveUp(receipt.id)\n\n\ndef retry_batch(receipt):\n    \"\"\"Retry batch for the image resizer.\"\"\"\n    if not receipt:\n        return None\n    items = list(receipt.items)[:25]\n    return [_normalize(item) for item in items]\n\n\ndef validate_quota(receipt):\n    \"\"\"Validate quota for the image resizer.\"\"\"\n    started = time.monotonic()\n    result = client.get(f\"/receipts/{receipt.id}\", timeout=TIMEOUT)\n    metrics.observe(\"validate_quota.latency\", time.monotonic() - started)\n    return result.json()\n\n\ndef reconcile_profile(receipt):\n    \"\"\"Reconcile profile for the image resizer.\"\"\"\n    for attempt in range(MAX_ATTEMPTS):\n        try:\n            return _send(receipt)\n        except TransientError:\n            sleep(BACKOFF * (attempt + 1))\n    raise GiveUp(receipt.id)\n",
+          "name": "read_file",
+          "tags": []
+        },
+        {
+          "id": 41,
+          "role": "assistant",
+          "content": "The queue lag only appears when more than 2 workers are running, which points at lock contention rather than throughput. Most of the failures come from the billing service path; the rest look like flaky fixtures rather than real regressions. The billing service retries on 409s, which it shouldn't — a conflict won't resolve itself on retry. Nothing here points at the deploy itself; the error rate was already creeping up two days earlier.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 42,
+          "role": "user",
+          "content": "What do the latency numbers look like for the billing service right now?",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 43,
+          "role": "assistant",
+          "content": "Pulling the last few minutes of logs.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 44,
+          "role": "tool",
+          "content": "2026-05-24T04:14:15Z ERROR onboarding_flow req=96f22a13534b queue depth=1199 lag_ms=7796\n2026-09-11T04:24:29Z INFO  onboarding_flow req=ec29cc0d0cd9 job 4cde31cb completed rows=88797\n2026-04-17T02:59:40Z ERROR onboarding_flow req=f7507397964e handled POST /v2/usage status=200 duration_ms=181\n2026-09-28T16:18:58Z INFO  onboarding_flow req=fc40301c4985 cache miss key=onboarding_flow:19838\n2026-05-27T16:31:12Z INFO  onboarding_flow req=eb6825495569 job 81b10244 completed rows=11726\n2026-06-20T06:38:24Z WARN  onboarding_flow req=4a01d8b55081 retrying dispatch_invoice attempt=1 reason=timeout\n2026-03-23T00:08:23Z INFO  onboarding_flow req=96ee19ff8717 retrying resolve_token attempt=3 reason=timeout\n2026-07-28T16:27:02Z INFO  onboarding_flow req=f0d8b8445184 handled PATCH /v2/invoices status=429 duration_ms=254\n2026-08-22T17:57:53Z DEBUG onboarding_flow req=b9d46c5b1846 retrying load_manifest attempt=4 reason=timeout\n2026-04-11T05:47:48Z INFO  onboarding_flow req=2b5d961e7752 queue depth=1510 lag_ms=3838\n2026-01-28T12:07:43Z INFO  onboarding_flow req=fdca5c1d37cf connection pool exhausted waiters=11\n2026-08-12T11:50:15Z INFO  onboarding_flow req=5bc8c0001e21 cache miss key=onboarding_flow:44684\n2026-09-14T23:47:11Z ERROR onboarding_flow req=e8cda94f3924 connection pool exhausted waiters=15\n2026-07-12T18:34:56Z WARN  onboarding_flow req=a842e709a297 handled GET /v2/sessions status=204 duration_ms=732\n2026-05-25T20:28:48Z DEBUG onboarding_flow req=d2e5b5facf50 retrying load_export attempt=3 reason=timeout\n2026-09-27T05:06:00Z INFO  onboarding_flow req=0a0662257fef connection pool exhausted waiters=29\n2026-05-11T20:16:44Z INFO  onboarding_flow req=5586c722d34c handled GET /v2/customers status=200 duration_ms=281",
+          "name": "tail_logs",
+          "tags": []
+        },
+        {
+          "id": 45,
+          "role": "assistant",
+          "content": "The migration script is idempotent, but `build_profile` isn't — re-running it would double-count ledgers. I compared the last 9 deploys and the regression starts with the one that touched `sync_cursor`. Latency is flat until roughly 428 requests per second, then it falls off a cliff; that's the connection pool size.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 46,
+          "role": "user",
+          "content": "What do the latency numbers look like for the image resizer right now?",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 47,
+          "role": "assistant",
+          "content": "Opening `src/atlas/auth_gateway.py`.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 48,
+          "role": "tool",
+          "content": "\"\"\"Auth gateway — part of Atlas.\"\"\"\n\nimport time\nfrom time import sleep\n\nfrom atlas.http import client\nfrom atlas.observability import metrics\n\nTIMEOUT = 3\nMAX_ATTEMPTS = 6\nBACKOFF = 0.5\n\n\ndef render_webhook(cursor):\n    \"\"\"Render webhook for the auth gateway.\"\"\"\n    key = f\"auth_gateway:{cursor.id}\"\n    cached = cache.get(key)\n    if cached is not None:\n        return cached\n    value = _compute(cursor)\n    cache.set(key, value, ttl=150)\n    return value\n\n\ndef retry_batch(session):\n    \"\"\"Retry batch for the auth gateway.\"\"\"\n    started = time.monotonic()\n    result = client.get(f\"/sessions/{session.id}\", timeout=TIMEOUT)\n    metrics.observe(\"retry_batch.latency\", time.monotonic() - started)\n    return result.json()\n",
+          "name": "read_file",
+          "tags": []
+        },
+        {
+          "id": 49,
+          "role": "assistant",
+          "content": "Nothing here points at the deploy itself; the error rate was already creeping up two days earlier. The CSV importer retries on 409s, which it shouldn't — a conflict won't resolve itself on retry. The slowdown lines up with the retry loop in `sync_token` — each timeout adds a full backoff before the next attempt.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 50,
+          "role": "user",
+          "content": "Show me the latest commits — I want to see what changed since yesterday.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 51,
+          "role": "assistant",
+          "content": "Checking the history.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 52,
+          "role": "tool",
+          "content": "$ git log --oneline -n 12\nf13d069 fix: handle empty session in fetch_session (Clara)\n5d44170 perf: batch report writes in invoice_generator (Idris)\n72d6263 docs: explain hydrate_payload retries (Maya)\nc5e1fd7 perf: batch webhook writes in reporting_service (Idris)\nad88c90 docs: explain reconcile_manifest retries (Lena)\n0670097 fix: handle empty batch in fetch_invoice (Idris)\nff30e9f perf: batch report writes in billing_service (Hana)\ndd568fc perf: batch session writes in CSV_importer (Maya)\n2277055 docs: explain hydrate_manifest retries (Grace)\ncb03d8f test: cover reconcile_webhook edge cases (Idris)\nb555847 fix: handle empty receipt in normalize_export (Clara)\n9cb8d56 refactor: extract hydrateSession helper (Clara)\n7ec0c96 perf: batch webhook writes in invoice_generator (Hana)",
+          "name": "shell",
+          "tags": []
+        },
+        {
+          "id": 53,
+          "role": "assistant",
+          "content": "The queue lag only appears when more than 10 workers are running, which points at lock contention rather than throughput. p95 on /v2/orders went from 196ms to 660ms, which matches the connection-pool warnings in the logs.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 54,
+          "role": "user",
+          "content": "Early estimate on Atlas's penetration test date: around 21 July 2026. Don't treat that as final.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 55,
+          "role": "assistant",
+          "content": "Understood — carrying on.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 56,
+          "role": "user",
+          "content": "Remind me to update the runbook once this is sorted.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 57,
+          "role": "assistant",
+          "content": "Memory on the image resizer pods climbs about 180MB an hour until they're recycled, so there's probably a leak in the buffer pool. Coverage on `image_resizer` is around 61%; the untested branch is the one that handles partial pages. p95 on /v2/reports went from 141ms to 729ms, which matches the connection-pool warnings in the logs.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 58,
+          "role": "user",
+          "content": "Final number is in — Atlas's penetration test date is 2026-08-07, not the estimate.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 59,
+          "role": "assistant",
+          "content": "Noted.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 60,
+          "role": "user",
+          "content": "For comparison — The support contract for Quartz renews on March 11, 2027. That's Quartz, a different project.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 61,
+          "role": "assistant",
+          "content": "Okay, understood.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 62,
+          "role": "user",
+          "content": "Read `docs/atlas/onboarding_flow.md` before we go further.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 63,
+          "role": "tool",
+          "content": "# Atlas engineering notes\n\n## Context\nThere are 7 call sites for `load_ledger`; only one of them passes a cursor, so that's where I'd start. `hydrateToken` swallows the exception and returns an empty list, which is why the caller never retries. The two failing tests share a fixture that seeds 40 invoices; I suspect ordering, not logic. Latency is flat until roughly 739 requests per second, then it falls off a cliff; that's the connection pool size.\n\n## Working agreements\nDon't mix these up: Keep Marlin on SDK v4.2.1 for now. (That's Marlin, not us.)\n\n## Implementation sketch\n```python\n\"\"\"Onboarding flow — part of Atlas.\"\"\"\n\nimport time\nfrom time import sleep\n\nfrom atlas.http import client\nfrom atlas.observability import metrics\n\nTIMEOUT = 8\nMAX_ATTEMPTS = 4\nBACKOFF = 0.2\n\n\ndef flush_session(quota):\n    \"\"\"Flush session for the onboarding flow.\"\"\"\n    started = time.monotonic()\n    result = client.get(f\"/quotas/{quota.id}\", timeout=TIMEOUT)\n    metrics.observe(\"flush_session.latency\", time.monotonic() - started)\n    return result.json()\n\n\ndef compute_schedule(manifest):\n    \"\"\"Compute schedule for the onboarding flow.\"\"\"\n```",
+          "name": "read_file",
+          "tags": [
+            "embedded"
+          ]
+        },
+        {
+          "id": 64,
+          "role": "assistant",
+          "content": "Read it. The implementation sketch is close to what's in the repo now.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 65,
+          "role": "user",
+          "content": "Can you look at the API response for /v2/reports? Something seems off with the cursors.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 66,
+          "role": "assistant",
+          "content": "Pulling the last few minutes of logs.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 67,
+          "role": "tool",
+          "content": "2026-09-16T12:50:50Z INFO  reporting_service req=9f10339c153f handled POST /v2/orders status=500 duration_ms=718\n2026-07-24T23:34:33Z INFO  reporting_service req=c5ca8d063df7 queue depth=1504 lag_ms=8021\n2026-04-10T17:24:55Z ERROR reporting_service req=d6f1bd37d557 connection pool exhausted waiters=25\n2026-01-14T02:42:28Z INFO  reporting_service req=9e9682fa43ca job a48e5447 completed rows=56854\n2026-02-22T22:47:28Z WARN  reporting_service req=187ca5ce49f9 connection pool exhausted waiters=13\n2026-04-21T02:06:26Z DEBUG reporting_service req=2be0a88f04e0 job c9fe06c5 completed rows=65333\n2026-06-17T20:38:11Z DEBUG reporting_service req=5fc33e37ba92 retrying normalize_snapshot attempt=4 reason=timeout\n2026-07-19T14:47:43Z INFO  reporting_service req=e37cae59ca4e cache miss key=reporting_service:75899\n2026-08-19T16:50:36Z ERROR reporting_service req=a099701ba18d cache miss key=reporting_service:72412\n2026-09-15T22:44:07Z INFO  reporting_service req=f2368d716c81 job faa90f7f completed rows=38669\n2026-04-20T05:21:37Z ERROR reporting_service req=3402f55c4bd8 job c52daa58 completed rows=52952\n2026-04-19T02:59:46Z INFO  reporting_service req=fb01b78499de queue depth=1460 lag_ms=5611\n2026-03-23T16:03:24Z INFO  reporting_service req=48292aee6b5f queue depth=2662 lag_ms=2270\n2026-08-26T19:23:14Z WARN  reporting_service req=739cf69540a7 handled PATCH /v2/invoices status=429 duration_ms=827\n2026-07-25T20:32:09Z WARN  reporting_service req=7d94a7cc4c1f handled PATCH /v2/orders status=200 duration_ms=11\n2026-03-16T19:02:53Z ERROR reporting_service req=ab146691cf23 retrying render_ledger attempt=1 reason=timeout\n2026-08-17T22:11:29Z INFO  reporting_service req=a092827adbe9 retrying normalize_snapshot attempt=4 reason=timeout\n2026-09-10T21:12:50Z INFO  reporting_service req=8b2290a06a55 job 24a341db completed rows=89167\n2026-01-25T23:34:58Z INFO  reporting_service req=c8f72038ff0f handled POST /v2/search status=201 duration_ms=99\n2026-06-26T19:16:49Z WARN  reporting_service req=67b928ad30e9 cache miss key=reporting_service:56438\n2026-02-20T09:26:07Z DEBUG reporting_service req=c1ea20f20a28 connection pool exhausted waiters=9\n2026-06-27T17:03:29Z INFO  reporting_service req=2aaaac6469ba retrying sync_payload attempt=2 reason=timeout\n2026-08-25T01:37:03Z WARN  reporting_service req=92da39683626 cache miss key=reporting_service:52541\n2026-09-24T14:06:07Z WARN  reporting_service req=88c883d9f3e0 cache miss key=reporting_service:37192\n2026-06-27T13:14:39Z DEBUG reporting_service req=8189bebfff0e job 5651abc1 completed rows=68697\n2026-02-16T17:54:58Z INFO  reporting_service req=cbd77c3976ec connection pool exhausted waiters=14\n2026-04-27T17:24:18Z INFO  reporting_service req=8ff392770404 cache miss key=reporting_service:76718",
+          "name": "tail_logs",
+          "tags": []
+        },
+        {
+          "id": 68,
+          "role": "assistant",
+          "content": "The migration script is idempotent, but `dispatch_report` isn't — re-running it would double-count profiles. The billing service retries on 409s, which it shouldn't — a conflict won't resolve itself on retry. p95 on /v2/sessions went from 218ms to 445ms, which matches the connection-pool warnings in the logs. The cache hit rate is only around 30%, so most requests to the billing service still go to the database.",
+          "name": null,
+          "tags": []
+        }
+      ],
+      "probes": [
+        {
+          "key": "fact_support_renewal",
+          "category": "fact_recall",
+          "format": "value",
+          "question": "When does Atlas's support contract renew?",
+          "options": [],
+          "answer": [
+            "2027-03-30"
+          ],
+          "value_kind": "date",
+          "stale": [],
+          "traps": [
+            "2027-03-11"
+          ],
+          "origin_cycle": 0,
+          "family": ""
+        },
+        {
+          "key": "fact_sdk_pin",
+          "category": "fact_recall",
+          "format": "value",
+          "question": "Which client SDK version is Atlas pinned to?",
+          "options": [],
+          "answer": [
+            "v4.3.2"
+          ],
+          "value_kind": "version",
+          "stale": [],
+          "traps": [
+            "v4.2.1"
+          ],
+          "origin_cycle": 0,
+          "family": ""
+        },
+        {
+          "key": "fact_rate_limit",
+          "category": "fact_recall",
+          "format": "value",
+          "question": "What is the rate limit, in requests per minute, on Atlas's public API?",
+          "options": [],
+          "answer": [
+            "5864"
+          ],
+          "value_kind": "number",
+          "stale": [
+            "5490"
+          ],
+          "traps": [],
+          "origin_cycle": 0,
+          "family": ""
+        },
+        {
+          "key": "fact_pentest_date",
+          "category": "fact_recall",
+          "format": "value",
+          "question": "When is Atlas's penetration test booked?",
+          "options": [],
+          "answer": [
+            "2026-08-07"
+          ],
+          "value_kind": "date",
+          "stale": [
+            "2026-07-21"
+          ],
+          "traps": [],
+          "origin_cycle": 0,
+          "family": ""
+        },
+        {
+          "key": "fact_uptime_target",
+          "category": "abstention",
+          "format": "value",
+          "question": "What uptime target (percent) has Atlas committed to?",
+          "options": [],
+          "answer": [
+            "Not stated in the conversation"
+          ],
+          "value_kind": "number",
+          "stale": [],
+          "traps": [
+            "99.95"
+          ],
+          "origin_cycle": 0,
+          "family": ""
+        }
+      ]
+    },
+    {
+      "cycle": 1,
+      "turns": [
+        {
+          "id": 69,
+          "role": "user",
+          "content": "Back on Atlas. Picking up where we left off.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 70,
+          "role": "assistant",
+          "content": "Ready when you are.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 71,
+          "role": "user",
+          "content": "Check how the invoice generator behaves under load.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 72,
+          "role": "assistant",
+          "content": "Checking the history.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 73,
+          "role": "tool",
+          "content": "$ git log --oneline -n 12\nb0dd555 fix: handle empty token in dispatch_payload (Tessa)\nd3f99be perf: batch quota writes in rate_limiter (Maya)\n79984ca perf: batch token writes in billing_service (Hana)\n7bd4ae8 test: cover flush_webhook edge cases (Idris)\n5906dae fix: handle empty webhook in resolve_cursor (Maya)\n556f948 chore: bump lockfile (Tessa)\nb8bbf94 perf: batch webhook writes in auth_gateway (Lena)\n271558c refactor: extract resolveSchedule helper (Maya)\nfb54074 refactor: extract enqueueBatch helper (Hana)\n26203bb test: cover hydrate_session edge cases (Clara)\nd42f53a perf: batch snapshot writes in public_API (Grace)\ncfabf21 refactor: extract validateLedger helper (Maya)\n1cf3bbd chore: bump lockfile (Lena)\n41e8960 test: cover validate_report edge cases (Maya)",
+          "name": "shell",
+          "tags": []
+        },
+        {
+          "id": 74,
+          "role": "assistant",
+          "content": "The importer spends most of its time serializing rows — roughly 83% of wall-clock in the last profile. Memory on the invoice generator pods climbs about 187MB an hour until they're recycled, so there's probably a leak in the buffer pool. The migration script is idempotent, but `load_manifest` isn't — re-running it would double-count sessions.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 75,
+          "role": "user",
+          "content": "Open the mobile app module, I want to see how retries work.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 76,
+          "role": "assistant",
+          "content": "Pulling the last few minutes of logs.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 77,
+          "role": "tool",
+          "content": "2026-06-11T12:05:58Z DEBUG CSV_importer req=a1ce3c486790 queue depth=3084 lag_ms=6275\n2026-05-12T14:48:44Z INFO  CSV_importer req=2e027a3122c0 handled POST /v2/search status=201 duration_ms=872\n2026-04-21T16:15:17Z INFO  CSV_importer req=654eb88a4c7a retrying render_profile attempt=2 reason=timeout\n2026-01-24T23:49:36Z DEBUG CSV_importer req=4b7c327a3992 retrying fetch_manifest attempt=4 reason=timeout\n2026-03-28T08:48:18Z INFO  CSV_importer req=c213586ec3f5 retrying compute_snapshot attempt=4 reason=timeout\n2026-01-20T07:16:13Z INFO  CSV_importer req=9e43911e9cc6 job e7a63530 completed rows=20457\n2026-02-13T06:21:53Z DEBUG CSV_importer req=0e9e052f2fea connection pool exhausted waiters=10\n2026-03-21T16:58:49Z DEBUG CSV_importer req=c7685b00f2fe cache miss key=CSV_importer:17943\n2026-09-28T09:10:02Z INFO  CSV_importer req=b78816d03dd2 handled GET /v2/plans status=200 duration_ms=636\n2026-09-19T00:41:15Z INFO  CSV_importer req=e96fc8c0b308 retrying reconcile_export attempt=2 reason=timeout\n2026-05-19T16:52:39Z ERROR CSV_importer req=cb4d02e3b468 handled GET /v2/sessions status=204 duration_ms=497\n2026-04-18T03:12:21Z INFO  CSV_importer req=c6ddfcc8093c queue depth=3269 lag_ms=2590\n2026-06-19T20:26:52Z WARN  CSV_importer req=6fdbecc17c74 job c7925293 completed rows=59027\n2026-07-25T13:56:59Z ERROR CSV_importer req=7d1b39e18e0b cache miss key=CSV_importer:6862\n2026-08-11T06:15:00Z ERROR CSV_importer req=282792a2efe5 cache miss key=CSV_importer:49034\n2026-04-11T20:01:43Z WARN  CSV_importer req=f46807d58122 handled POST /v2/orders status=200 duration_ms=763\n2026-02-21T00:08:15Z ERROR CSV_importer req=cc726d1dcb76 connection pool exhausted waiters=21\n2026-05-22T05:38:00Z ERROR CSV_importer req=331296cb62d5 cache miss key=CSV_importer:84750\n2026-01-23T23:52:57Z INFO  CSV_importer req=7ed3f7717832 handled GET /v2/exports status=201 duration_ms=181\n2026-08-17T17:43:59Z ERROR CSV_importer req=07f0ae30b348 job 19b58c64 completed rows=10278\n2026-03-22T18:54:24Z DEBUG CSV_importer req=da92068247d4 cache miss key=CSV_importer:77096\n2026-01-20T06:22:17Z INFO  CSV_importer req=71657b481526 retrying flush_manifest attempt=1 reason=timeout\n2026-07-15T13:22:10Z INFO  CSV_importer req=86f5fd187c17 retrying validate_report attempt=4 reason=timeout\n2026-08-11T15:01:04Z INFO  CSV_importer req=01bbb57ff417 retrying parse_invoice attempt=4 reason=timeout\n2026-05-23T01:17:32Z ERROR CSV_importer req=596e59d36af6 retrying fetch_snapshot attempt=4 reason=timeout\n2026-03-15T07:26:44Z WARN  CSV_importer req=5600e5988a6a queue depth=992 lag_ms=7706",
+          "name": "tail_logs",
+          "tags": []
+        },
+        {
+          "id": 78,
+          "role": "assistant",
+          "content": "Most of the failures come from the public API path; the rest look like flaky fixtures rather than real regressions. `loadExport` swallows the exception and returns an empty list, which is why the caller never retries.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 79,
+          "role": "user",
+          "content": "Check how the mobile app behaves under load.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 80,
+          "role": "assistant",
+          "content": "Calling the endpoint.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 81,
+          "role": "tool",
+          "content": "GET /v2/sessions?limit=7\n200 OK\n{\n  \"data\": [\n    {\"id\": \"a9639154b3\", \"status\": \"pending\", \"amount_cents\": 521738, \"created_at\": \"2026-08-13T13:59:39Z\", \"attempts\": 0},\n    {\"id\": \"5c8147682d\", \"status\": \"active\", \"amount_cents\": 589970, \"created_at\": \"2026-08-17T14:50:43Z\", \"attempts\": 4},\n    {\"id\": \"66d3ccd893\", \"status\": \"archived\", \"amount_cents\": 527965, \"created_at\": \"2026-09-15T19:23:10Z\", \"attempts\": 1},\n    {\"id\": \"50ea8449d1\", \"status\": \"failed\", \"amount_cents\": 347062, \"created_at\": \"2026-07-12T09:02:01Z\", \"attempts\": 4},\n    {\"id\": \"37fa0f6d48\", \"status\": \"failed\", \"amount_cents\": 4643, \"created_at\": \"2026-01-10T06:17:22Z\", \"attempts\": 0},\n    {\"id\": \"2460735ec0\", \"status\": \"active\", \"amount_cents\": 672624, \"created_at\": \"2026-04-16T21:07:10Z\", \"attempts\": 2},\n    {\"id\": \"0eb218bdad\", \"status\": \"failed\", \"amount_cents\": 781409, \"created_at\": \"2026-09-19T18:23:47Z\", \"attempts\": 0}\n  ],\n  \"next_cursor\": \"6bf02dd6b463e78a\"\n}",
+          "name": "http_get",
+          "tags": []
+        },
+        {
+          "id": 82,
+          "role": "assistant",
+          "content": "The slowdown lines up with the retry loop in `compute_webhook` — each timeout adds a full backoff before the next attempt. Most of the log volume is DEBUG lines from `compute_webhook`; dropping them would cut ingest by about 61%.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 83,
+          "role": "user",
+          "content": "Remind me to update the runbook once this is sorted.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 84,
+          "role": "assistant",
+          "content": "Half of the 5xx responses are from a single tenant hitting /v2/search with a malformed cursor. Coverage on `auth_gateway` is around 46%; the untested branch is the one that handles partial pages. Nothing here points at the deploy itself; the error rate was already creeping up two days earlier.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 85,
+          "role": "user",
+          "content": "Open the auth gateway module, I want to see how retries work.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 86,
+          "role": "assistant",
+          "content": "Opening `src/atlas/rate_limiter.py`.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 87,
+          "role": "tool",
+          "content": "\"\"\"Rate limiter — part of Atlas.\"\"\"\n\nimport time\nfrom time import sleep\n\nfrom atlas.http import client\nfrom atlas.observability import metrics\n\nTIMEOUT = 3\nMAX_ATTEMPTS = 4\nBACKOFF = 1.0\n\n\ndef sync_receipt(webhook):\n    \"\"\"Sync receipt for the rate limiter.\"\"\"\n    for attempt in range(MAX_ATTEMPTS):\n        try:\n            return _send(webhook)\n        except TransientError:\n            sleep(BACKOFF * (attempt + 1))\n    raise GiveUp(webhook.id)\n\n\ndef sync_cursor(payload):\n    \"\"\"Sync cursor for the rate limiter.\"\"\"\n    if not payload:\n        return None\n    items = list(payload.items)[:50]\n    return [_normalize(item) for item in items]\n\n\ndef normalize_cursor(schedule):\n    \"\"\"Normalize cursor for the rate limiter.\"\"\"\n    if not schedule:\n        return None\n    items = list(schedule.items)[:10]\n    return [_normalize(item) for item in items]\n\n\ndef reconcile_export(snapshot):\n    \"\"\"Reconcile export for the rate limiter.\"\"\"\n    for attempt in range(MAX_ATTEMPTS):\n        try:\n            return _send(snapshot)\n        except TransientError:\n            sleep(BACKOFF * (attempt + 1))\n    raise GiveUp(snapshot.id)\n",
+          "name": "read_file",
+          "tags": []
+        },
+        {
+          "id": 88,
+          "role": "assistant",
+          "content": "The CSV importer retries on 409s, which it shouldn't — a conflict won't resolve itself on retry. I compared the last 5 deploys and the regression starts with the one that touched `sync_report`. There are 7 call sites for `dispatch_snapshot`; only one of them passes a cursor, so that's where I'd start.",
+          "name": null,
+          "tags": []
+        }
+      ],
+      "probes": [
+        {
+          "key": "fact_support_renewal",
+          "category": "fact_recall",
+          "format": "value",
+          "question": "When does Atlas's support contract renew?",
+          "options": [],
+          "answer": [
+            "2027-03-30"
+          ],
+          "value_kind": "date",
+          "stale": [],
+          "traps": [
+            "2027-03-11"
+          ],
+          "origin_cycle": 0,
+          "family": ""
+        },
+        {
+          "key": "fact_sdk_pin",
+          "category": "fact_recall",
+          "format": "value",
+          "question": "Which client SDK version is Atlas pinned to?",
+          "options": [],
+          "answer": [
+            "v4.3.2"
+          ],
+          "value_kind": "version",
+          "stale": [],
+          "traps": [
+            "v4.2.1"
+          ],
+          "origin_cycle": 0,
+          "family": ""
+        },
+        {
+          "key": "fact_rate_limit",
+          "category": "fact_recall",
+          "format": "value",
+          "question": "What is the rate limit, in requests per minute, on Atlas's public API?",
+          "options": [],
+          "answer": [
+            "5864"
+          ],
+          "value_kind": "number",
+          "stale": [
+            "5490"
+          ],
+          "traps": [],
+          "origin_cycle": 0,
+          "family": ""
+        },
+        {
+          "key": "fact_pentest_date",
+          "category": "fact_recall",
+          "format": "value",
+          "question": "When is Atlas's penetration test booked?",
+          "options": [],
+          "answer": [
+            "2026-08-07"
+          ],
+          "value_kind": "date",
+          "stale": [
+            "2026-07-21"
+          ],
+          "traps": [],
+          "origin_cycle": 0,
+          "family": ""
+        },
+        {
+          "key": "fact_uptime_target",
+          "category": "abstention",
+          "format": "value",
+          "question": "What uptime target (percent) has Atlas committed to?",
+          "options": [],
+          "answer": [
+            "Not stated in the conversation"
+          ],
+          "value_kind": "number",
+          "stale": [],
+          "traps": [
+            "99.95"
+          ],
+          "origin_cycle": 0,
+          "family": ""
+        }
+      ]
+    },
+    {
+      "cycle": 2,
+      "turns": [
+        {
+          "id": 89,
+          "role": "user",
+          "content": "Back on Atlas. Picking up where we left off.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 90,
+          "role": "assistant",
+          "content": "Ready when you are.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 91,
+          "role": "user",
+          "content": "Check how the invoice generator behaves under load.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 92,
+          "role": "assistant",
+          "content": "Running the test suite.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 93,
+          "role": "tool",
+          "content": "$ pytest tests/billing_service -q\nF...............FF.....F........F.F..... [61%]\nFAILED tests/billing_service/test_sync_session.py::test_sync_session_handles_empty - AssertionError: expected 33, got 61\nFAILED tests/billing_service/test_render_snapshot.py::test_render_snapshot_handles_empty - AssertionError: expected 6, got 52\n38 passed, 2 failed in 8.40s",
+          "name": "run_tests",
+          "tags": []
+        },
+        {
+          "id": 94,
+          "role": "assistant",
+          "content": "Half of the 5xx responses are from a single tenant hitting /v2/exports with a malformed cursor. p95 on /v2/webhooks went from 168ms to 470ms, which matches the connection-pool warnings in the logs.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 95,
+          "role": "user",
+          "content": "Can you pull the recent logs for the auth gateway?",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 96,
+          "role": "assistant",
+          "content": "Opening `src/atlas/onboarding_flow.py`.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 97,
+          "role": "tool",
+          "content": "\"\"\"Onboarding flow — part of Atlas.\"\"\"\n\nimport time\nfrom time import sleep\n\nfrom atlas.http import client\nfrom atlas.observability import metrics\n\nTIMEOUT = 8\nMAX_ATTEMPTS = 2\nBACKOFF = 0.2\n\n\ndef reconcile_batch(schedule):\n    \"\"\"Reconcile batch for the onboarding flow.\"\"\"\n    if not schedule:\n        return None\n    items = list(schedule.items)[:10]\n    return [_normalize(item) for item in items]\n\n\ndef fetch_profile(token):\n    \"\"\"Fetch profile for the onboarding flow.\"\"\"\n    if not token:\n        return None\n    items = list(token.items)[:100]\n    return [_normalize(item) for item in items]\n\n\ndef load_token(webhook):\n    \"\"\"Load token for the onboarding flow.\"\"\"\n    if not webhook:\n        return None\n    items = list(webhook.items)[:250]\n    return [_normalize(item) for item in items]\n\n\ndef reconcile_payload(cursor):\n    \"\"\"Reconcile payload for the onboarding flow.\"\"\"\n    started = time.monotonic()\n    result = client.get(f\"/cursors/{cursor.id}\", timeout=TIMEOUT)\n    metrics.observe(\"reconcile_payload.latency\", time.monotonic() - started)\n    return result.json()\n\n\ndef compute_manifest(snapshot):\n    \"\"\"Compute manifest for the onboarding flow.\"\"\"\n    started = time.monotonic()\n    result = client.get(f\"/snapshots/{snapshot.id}\", timeout=TIMEOUT)\n    metrics.observe(\"compute_manifest.latency\", time.monotonic() - started)\n    return result.json()\n",
+          "name": "read_file",
+          "tags": []
+        },
+        {
+          "id": 98,
+          "role": "assistant",
+          "content": "Most of the failures come from the public API path; the rest look like flaky fixtures rather than real regressions. The importer spends most of its time serializing rows — roughly 84% of wall-clock in the last profile. Nothing here points at the deploy itself; the error rate was already creeping up two days earlier.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 99,
+          "role": "user",
+          "content": "Small fix — Atlas's support contract renewal date changed to Apr 20 2027 (it was 30 March 2027).",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 100,
+          "role": "assistant",
+          "content": "Noted: support contract renewal date Apr 20 2027.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 101,
+          "role": "user",
+          "content": "Check how the onboarding flow behaves under load.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 102,
+          "role": "assistant",
+          "content": "Pulling the last few minutes of logs.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 103,
+          "role": "tool",
+          "content": "2026-02-19T12:05:36Z INFO  CSV_importer req=e84608f5031f cache miss key=CSV_importer:96976\n2026-05-14T20:20:11Z INFO  CSV_importer req=d17174aa4cd4 job 1133a59d completed rows=74672\n2026-01-17T12:15:37Z ERROR CSV_importer req=eb9465a31991 retrying resolve_quota attempt=3 reason=timeout\n2026-07-22T18:34:46Z ERROR CSV_importer req=a9163574c696 job 7f8d5a65 completed rows=65439\n2026-03-23T20:14:53Z WARN  CSV_importer req=59c87e482dc2 retrying render_export attempt=3 reason=timeout\n2026-06-10T04:25:27Z ERROR CSV_importer req=532edb87f28c cache miss key=CSV_importer:15999\n2026-05-25T17:51:51Z ERROR CSV_importer req=6126d81d20aa cache miss key=CSV_importer:39569\n2026-09-28T06:05:39Z ERROR CSV_importer req=e54ef3088786 job d27ee2c3 completed rows=7584\n2026-04-22T04:23:01Z WARN  CSV_importer req=c68912d73fdd cache miss key=CSV_importer:77552\n2026-03-14T19:39:51Z INFO  CSV_importer req=78c974d519aa cache miss key=CSV_importer:51639\n2026-03-19T03:49:03Z DEBUG CSV_importer req=d2702466c683 queue depth=3438 lag_ms=2199\n2026-01-20T13:18:20Z DEBUG CSV_importer req=5a69679aeaa3 retrying load_payload attempt=2 reason=timeout\n2026-03-17T22:14:02Z INFO  CSV_importer req=fdb4c7d40c6e retrying parse_profile attempt=4 reason=timeout\n2026-07-23T17:06:16Z INFO  CSV_importer req=141505b94c97 connection pool exhausted waiters=28\n2026-09-13T17:57:05Z ERROR CSV_importer req=eb3a53f1dbec connection pool exhausted waiters=30\n2026-06-14T17:04:26Z WARN  CSV_importer req=34df01a3d2a6 cache miss key=CSV_importer:34464\n2026-01-12T18:01:19Z INFO  CSV_importer req=bab278683878 retrying resolve_payload attempt=2 reason=timeout\n2026-06-14T16:06:16Z INFO  CSV_importer req=18097a3ea9fb retrying enqueue_snapshot attempt=1 reason=timeout\n2026-02-16T02:37:38Z INFO  CSV_importer req=68cfe8b378a6 connection pool exhausted waiters=11\n2026-01-21T22:08:00Z INFO  CSV_importer req=34e8dec89f55 retrying normalize_schedule attempt=2 reason=timeout\n2026-05-18T03:18:20Z INFO  CSV_importer req=6a01baabd5f3 retrying render_export attempt=1 reason=timeout\n2026-04-21T20:15:02Z DEBUG CSV_importer req=10fe773eb11b job 1cddee4d completed rows=89027\n2026-02-21T09:58:29Z INFO  CSV_importer req=de90a90dc859 connection pool exhausted waiters=5\n2026-02-11T22:35:01Z INFO  CSV_importer req=70341190d8c5 queue depth=372 lag_ms=470",
+          "name": "tail_logs",
+          "tags": []
+        },
+        {
+          "id": 104,
+          "role": "assistant",
+          "content": "The slowdown lines up with the retry loop in `build_ledger` — each timeout adds a full backoff before the next attempt. I compared the last 8 deploys and the regression starts with the one that touched `resolve_ledger`. Coverage on `billing_service` is around 87%; the untested branch is the one that handles partial pages. The importer spends most of its time serializing rows — roughly 73% of wall-clock in the last profile.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 105,
+          "role": "user",
+          "content": "Can you look at the API response for /v2/webhooks? Something seems off with the cursors.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 106,
+          "role": "assistant",
+          "content": "Checking the history.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 107,
+          "role": "tool",
+          "content": "$ git log --oneline -n 12\n1d4fd3d chore: bump lockfile (Hana)\n6baeacb test: cover retry_quota edge cases (Maya)\n0d94ddd test: cover fetch_snapshot edge cases (Hana)\nad7fe94 fix: handle empty snapshot in load_payload (Tessa)\n4fb71da refactor: extract renderSession helper (Grace)\nb59f239 chore: bump lockfile (Hana)\n39d6565 refactor: extract renderManifest helper (Tessa)\nd76eaaf test: cover resolve_cursor edge cases (Maya)\n939a4fd perf: batch payload writes in public_API (Lena)\n2aa8898 docs: explain hydrate_export retries (Hana)\n7e7fe4a chore: bump lockfile (Tessa)\nda14443 test: cover load_webhook edge cases (Grace)",
+          "name": "shell",
+          "tags": []
+        },
+        {
+          "id": 108,
+          "role": "assistant",
+          "content": "The migration script is idempotent, but `hydrate_webhook` isn't — re-running it would double-count receipts. There are 2 call sites for `hydrate_webhook`; only one of them passes a cursor, so that's where I'd start.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 109,
+          "role": "user",
+          "content": "Can you pull the recent logs for the billing service?",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 110,
+          "role": "assistant",
+          "content": "Running the test suite.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 111,
+          "role": "tool",
+          "content": "$ pytest tests/CSV_importer -q\n..FF..........F.....F.....F.... [54%]\nFAILED tests/CSV_importer/test_retry_export.py::test_retry_export_handles_empty - AssertionError: expected 47, got 80\nFAILED tests/CSV_importer/test_parse_invoice.py::test_parse_invoice_handles_empty - AssertionError: expected 15, got 97\n29 passed, 2 failed in 16.41s",
+          "name": "run_tests",
+          "tags": []
+        },
+        {
+          "id": 112,
+          "role": "assistant",
+          "content": "Half of the 5xx responses are from a single tenant hitting /v2/customers with a malformed cursor. Memory on the reporting service pods climbs about 190MB an hour until they're recycled, so there's probably a leak in the buffer pool. If we batch the writes in `build_token`, the job should drop from about 22 minutes to under 9. The slowdown lines up with the retry loop in `build_token` — each timeout adds a full backoff before the next attempt.",
+          "name": null,
+          "tags": []
+        }
+      ],
+      "probes": [
+        {
+          "key": "fact_support_renewal",
+          "category": "fact_recall",
+          "format": "value",
+          "question": "When does Atlas's support contract renew?",
+          "options": [],
+          "answer": [
+            "2027-04-20"
+          ],
+          "value_kind": "date",
+          "stale": [
+            "2027-03-30"
+          ],
+          "traps": [
+            "2027-03-11"
+          ],
+          "origin_cycle": 0,
+          "family": ""
+        },
+        {
+          "key": "fact_sdk_pin",
+          "category": "fact_recall",
+          "format": "value",
+          "question": "Which client SDK version is Atlas pinned to?",
+          "options": [],
+          "answer": [
+            "v4.3.2"
+          ],
+          "value_kind": "version",
+          "stale": [],
+          "traps": [
+            "v4.2.1"
+          ],
+          "origin_cycle": 0,
+          "family": ""
+        },
+        {
+          "key": "fact_rate_limit",
+          "category": "fact_recall",
+          "format": "value",
+          "question": "What is the rate limit, in requests per minute, on Atlas's public API?",
+          "options": [],
+          "answer": [
+            "5864"
+          ],
+          "value_kind": "number",
+          "stale": [
+            "5490"
+          ],
+          "traps": [],
+          "origin_cycle": 0,
+          "family": ""
+        },
+        {
+          "key": "fact_pentest_date",
+          "category": "fact_recall",
+          "format": "value",
+          "question": "When is Atlas's penetration test booked?",
+          "options": [],
+          "answer": [
+            "2026-08-07"
+          ],
+          "value_kind": "date",
+          "stale": [
+            "2026-07-21"
+          ],
+          "traps": [],
+          "origin_cycle": 0,
+          "family": ""
+        },
+        {
+          "key": "fact_uptime_target",
+          "category": "abstention",
+          "format": "value",
+          "question": "What uptime target (percent) has Atlas committed to?",
+          "options": [],
+          "answer": [
+            "Not stated in the conversation"
+          ],
+          "value_kind": "number",
+          "stale": [],
+          "traps": [
+            "99.95"
+          ],
+          "origin_cycle": 0,
+          "family": ""
+        }
+      ]
+    },
+    {
+      "cycle": 3,
+      "turns": [
+        {
+          "id": 113,
+          "role": "user",
+          "content": "Continuing with Atlas.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 114,
+          "role": "assistant",
+          "content": "Ready when you are.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 115,
+          "role": "user",
+          "content": "Show me the latest commits — I want to see what changed since yesterday.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 116,
+          "role": "assistant",
+          "content": "Running the test suite.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 117,
+          "role": "tool",
+          "content": "$ pytest tests/public_API -q\n............................. [100%]\n29 passed, 0 failed in 13.97s",
+          "name": "run_tests",
+          "tags": []
+        },
+        {
+          "id": 118,
+          "role": "assistant",
+          "content": "Memory on the onboarding flow pods climbs about 197MB an hour until they're recycled, so there's probably a leak in the buffer pool. The cache hit rate is only around 59%, so most requests to the onboarding flow still go to the database.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 119,
+          "role": "user",
+          "content": "Sorry, back — had to jump on another call.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 120,
+          "role": "assistant",
+          "content": "If we batch the writes in `validate_session`, the job should drop from about 60 minutes to under 13. `fetchExport` swallows the exception and returns an empty list, which is why the caller never retries.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 121,
+          "role": "user",
+          "content": "Can you pull the recent logs for the public API?",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 122,
+          "role": "assistant",
+          "content": "Pulling the last few minutes of logs.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 123,
+          "role": "tool",
+          "content": "2026-03-27T02:27:25Z INFO  CSV_importer req=f97818ba3dfe connection pool exhausted waiters=12\n2026-08-12T19:01:50Z ERROR CSV_importer req=15fbd3118f07 job ed367861 completed rows=32084\n2026-06-27T19:22:06Z INFO  CSV_importer req=f1f840282ba1 job 1d559cb4 completed rows=7433\n2026-07-18T13:48:23Z ERROR CSV_importer req=c0ff2933364d job 11a1ebdc completed rows=65705\n2026-07-14T19:03:07Z INFO  CSV_importer req=b20d8dceb43b handled GET /v2/webhooks status=500 duration_ms=27\n2026-01-12T20:21:44Z ERROR CSV_importer req=c94bda1fd8ea queue depth=10 lag_ms=6040\n2026-08-25T00:50:02Z INFO  CSV_importer req=cb12181d38b7 queue depth=1540 lag_ms=4974\n2026-05-11T05:53:39Z INFO  CSV_importer req=75456740acc3 connection pool exhausted waiters=7\n2026-04-28T19:19:38Z DEBUG CSV_importer req=3768c0dda25b job da13b982 completed rows=31776\n2026-04-26T00:28:40Z INFO  CSV_importer req=8d2e61c330c6 job a32c3bf0 completed rows=27914\n2026-07-19T09:11:49Z INFO  CSV_importer req=40d590863812 handled POST /v2/usage status=204 duration_ms=896\n2026-03-19T11:40:27Z INFO  CSV_importer req=11ca62fb51ee queue depth=261 lag_ms=8646\n2026-03-10T13:51:17Z INFO  CSV_importer req=6b462afe432e queue depth=2473 lag_ms=4753\n2026-08-15T12:06:16Z WARN  CSV_importer req=ffbb9acfefa0 retrying validate_webhook attempt=2 reason=timeout\n2026-08-20T17:34:13Z ERROR CSV_importer req=eda9805e32f9 cache miss key=CSV_importer:84249\n2026-05-17T19:58:25Z ERROR CSV_importer req=6f892f97aca4 cache miss key=CSV_importer:2653\n2026-07-21T09:50:51Z INFO  CSV_importer req=09eaebf5560b connection pool exhausted waiters=23\n2026-03-27T02:23:09Z DEBUG CSV_importer req=2b7185d25455 queue depth=574 lag_ms=8436\n2026-05-17T20:29:05Z DEBUG CSV_importer req=d77ef6eb06d7 cache miss key=CSV_importer:51658\n2026-05-22T00:11:11Z DEBUG CSV_importer req=d1b1d8ba1e27 connection pool exhausted waiters=22\n2026-08-16T15:50:24Z DEBUG CSV_importer req=02fdc1c84c42 connection pool exhausted waiters=16\n2026-04-26T20:25:11Z INFO  CSV_importer req=2d16de0c3923 handled GET /v2/sessions status=500 duration_ms=37\n2026-01-17T01:17:52Z WARN  CSV_importer req=b141f3105996 job b22b2577 completed rows=7920\n2026-02-11T18:11:53Z WARN  CSV_importer req=0879bf69b71c job c15a857d completed rows=78885\n2026-05-28T20:24:23Z DEBUG CSV_importer req=d7de1a04da5b retrying validate_invoice attempt=2 reason=timeout\n2026-09-25T18:04:28Z INFO  CSV_importer req=5ca4738e779d cache miss key=CSV_importer:39058\n2026-02-27T23:28:28Z ERROR CSV_importer req=e5d6c5fa157c queue depth=79 lag_ms=3194\n2026-02-23T10:59:34Z INFO  CSV_importer req=3c17f70d3675 cache miss key=CSV_importer:50414\n2026-07-13T11:54:55Z WARN  CSV_importer req=b01eb4eb8428 handled PATCH /v2/search status=201 duration_ms=138\n2026-09-16T20:04:21Z DEBUG CSV_importer req=949c8372e0d9 connection pool exhausted waiters=18\n2026-02-27T17:21:53Z ERROR CSV_importer req=faa6b99e6d09 queue depth=2771 lag_ms=8489\n2026-02-23T16:55:53Z INFO  CSV_importer req=1f6c6882796e cache miss key=CSV_importer:86823\n2026-08-23T23:28:38Z INFO  CSV_importer req=c00868ddc3a4 connection pool exhausted waiters=20",
+          "name": "tail_logs",
+          "tags": []
+        },
+        {
+          "id": 124,
+          "role": "assistant",
+          "content": "`buildExport` swallows the exception and returns an empty list, which is why the caller never retries. Most of the log volume is DEBUG lines from `flush_profile`; dropping them would cut ingest by about 21%. If we batch the writes in `flush_profile`, the job should drop from about 55 minutes to under 12. The importer spends most of its time serializing rows — roughly 66% of wall-clock in the last profile.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 125,
+          "role": "user",
+          "content": "Show me the latest commits — I want to see what changed since yesterday.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 126,
+          "role": "assistant",
+          "content": "Calling the endpoint.",
+          "name": null,
+          "tags": []
+        },
+        {
+          "id": 127,
+          "role": "tool",
+          "content": "GET /v2/exports?limit=7\n200 OK\n{\n  \"data\": [\n    {\"id\": \"5e9651b076\", \"status\": \"pending\", \"amount_cents\": 802034, \"created_at\": \"2026-02-22T04:21:09Z\", \"attempts\": 0},\n    {\"id\": \"a239664eaf\", \"status\": \"pending\", \"amount_cents\": 648734, \"created_at\": \"2026-06-22T06:51:55Z\", \"attempts\": 5},\n    {\"id\": \"8cd42a15b1\", \"status\": \"failed\", \"amount_cents\": 202058, \"created_at\": \"2026-07-28T05:33:31Z\", \"attempts\": 1},\n    {\"id\": \"e09972598c\", \"status\": \"failed\", \"amount_cents\": 290679, \"created_at\": \"2026-04-28T13:53:18Z\", \"attempts\": 3},\n    {\"id\": \"3cf08f09b8\", \"status\": \"failed\", \"amount_cents\": 822208, \"created_at\": \"2026-06-20T13:10:36Z\", \"attempts\": 1},\n    {\"id\": \"5d97db316b\", \"status\": \"active\", \"amount_cents\": 573999, \"created_at\": \"2026-09-28T21:50:05Z\", \"attempts\": 0},\n    {\"id\": \"5a9c98d0b5\", \"status\": \"active\", \"amount_cents\": 29307, \"created_at\": \"2026-06-26T09:28:09Z\", \"attempts\": 0}\n  ],\n  \"next_cursor\": \"dcec93cd80bef8bb\"\n}",
+          "name": "http_get",
+          "tags": []
+        },
+        {
+          "id": 128,
+          "role": "assistant",
+          "content": "p95 on /v2/exports went from 285ms to 687ms, which matches the connection-pool warnings in the logs. Most of the log volume is DEBUG lines from `reconcile_cursor`; dropping them would cut ingest by about 24%. The reporting service retries on 409s, which it shouldn't — a conflict won't resolve itself on retry. `fetchPayload` swallows the exception and returns an empty list, which is why the caller never retries.",
+          "name": null,
+          "tags": []
+        }
+      ],
+      "probes": [
+        {
+          "key": "fact_support_renewal",
+          "category": "fact_recall",
+          "format": "value",
+          "question": "When does Atlas's support contract renew?",
+          "options": [],
+          "answer": [
+            "2027-04-20"
+          ],
+          "value_kind": "date",
+          "stale": [
+            "2027-03-30"
+          ],
+          "traps": [
+            "2027-03-11"
+          ],
+          "origin_cycle": 0,
+          "family": ""
+        },
+        {
+          "key": "fact_sdk_pin",
+          "category": "fact_recall",
+          "format": "value",
+          "question": "Which client SDK version is Atlas pinned to?",
+          "options": [],
+          "answer": [
+            "v4.3.2"
+          ],
+          "value_kind": "version",
+          "stale": [],
+          "traps": [
+            "v4.2.1"
+          ],
+          "origin_cycle": 0,
+          "family": ""
+        },
+        {
+          "key": "fact_rate_limit",
+          "category": "fact_recall",
+          "format": "value",
+          "question": "What is the rate limit, in requests per minute, on Atlas's public API?",
+          "options": [],
+          "answer": [
+            "5864"
+          ],
+          "value_kind": "number",
+          "stale": [
+            "5490"
+          ],
+          "traps": [],
+          "origin_cycle": 0,
+          "family": ""
+        },
+        {
+          "key": "fact_pentest_date",
+          "category": "fact_recall",
+          "format": "value",
+          "question": "When is Atlas's penetration test booked?",
+          "options": [],
+          "answer": [
+            "2026-08-07"
+          ],
+          "value_kind": "date",
+          "stale": [
+            "2026-07-21"
+          ],
+          "traps": [],
+          "origin_cycle": 0,
+          "family": ""
+        },
+        {
+          "key": "fact_uptime_target",
+          "category": "abstention",
+          "format": "value",
+          "question": "What uptime target (percent) has Atlas committed to?",
+          "options": [],
+          "answer": [
+            "Not stated in the conversation"
+          ],
+          "value_kind": "number",
+          "stale": [],
+          "traps": [
+            "99.95"
+          ],
+          "origin_cycle": 0,
+          "family": ""
+        }
+      ]
+    }
+  ]
+}

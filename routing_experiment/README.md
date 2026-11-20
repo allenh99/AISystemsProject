@@ -394,3 +394,79 @@ boundary routing, and preservation of metadata-only logs. The extension tests
 use fake Pi hooks and fake HTTP responses (Node 22.6+ with type stripping);
 they do not require Pi, install packages, or make network requests. Live Pi
 and OpenRouter integration still requires a smoke test on the selected versions.
+
+## Compaction strategy x model matrix (`compaction_matrix.py`)
+
+This answers: *for two arbitrary models, which Pi compaction strategy preserves
+the most task state, and at what cost?* For each CompactBench v0.3 case and each
+strategy, one Pi RPC session runs on the **compactor model** (A). Each cycle's
+turns are pasted as quoted data (in ~1.5k-token prompts, so Pi has message
+boundaries to cut at), and Pi's `compact` command runs with the strategy's
+extension and settings. The persisted session file is then **copied**. Each
+**reader model** (A, B, ...) opens its own copy in a separate Pi process and
+answers that cycle's probes. Readers therefore see byte-identical compacted
+state, and the main session never sees the probes. Questions and scores come
+from CompactBench's own `render_question`/`score_probe`.
+
+### Strategies
+
+Pi has two native control surfaces: settings (`compaction.keepRecentTokens`,
+`reserveTokens`, `modelOverrides`, `enabled`) with `/compact [instructions]`,
+and the `session_before_compact` extension hook, which can replace or cancel
+any compaction. The strategies below cover both. Every extension **cancels**
+compaction on failure instead of silently falling back to Pi's default, which
+would mislabel results.
+
+| Name | Mechanism | Summary LLM call |
+| --- | --- | --- |
+| `pi-default` | Built-in structured summary (Goal/Progress/Decisions/...), `keepRecentTokens=0` | compactor model, 2 calls/cycle (history + split-turn prefix) |
+| `pi-default-keep2k` | Built-in summary + last ~2k tokens verbatim | compactor model |
+| `pi-focused` | Built-in + `compact` `customInstructions` that preserve exact values and statuses | compactor model |
+| `cross-model` | `pi_strategies/cross-model.ts`: Pi's own exported `compact()` (identical prompts) on `--summary-model` | **summary model** |
+| `full-replace` | `pi_strategies/full-replace.ts`: Pi's custom-compaction example, one free-form summary | compactor model |
+| `ledger` | `pi_strategies/ledger.ts`: typed state ledger with explicit CURRENT/SUPERSEDED/REJECTED statuses, updated in place | compactor model |
+| `extractive` | `pi_strategies/extractive.ts`: port of CompactBench's regex extractive baseline | none |
+| `truncate` | `pi_strategies/truncate.ts`: drop history, keep last ~2k tokens | none (floor) |
+
+Not used: branch summarization (`/tree` navigation, not context compaction) and
+overflow recovery (the same summarizer, triggered by a provider error).
+
+### Run
+
+`compaction_matrix.py` needs the optional `compactbench==0.3.0` package for
+case parsing and scoring. Install it in a virtualenv, not the system Python:
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install compactbench==0.3.0
+npm install -g @earendil-works/pi-coding-agent   # Pi CLI, 1.6.0 tested
+# Dry run with an itemized estimate (no requests):
+.venv/bin/python -m routing_experiment.compaction_matrix \
+  --compactor-model openrouter/anthropic/claude-sonnet-5.5 \
+  --reader-models openrouter/anthropic/claude-sonnet-5.5 openrouter/openai/gpt-6.1-sol \
+  --summary-model openrouter/anthropic/claude-haiku-5.5 \
+  --price-snapshot routing_experiment/price_snapshots/openrouter_2026-11-20.json
+# Cheap pilot first, then add --execute --output results/matrix.json
+```
+
+Model IDs are `provider/modelId` as Pi names them (`pi --list-models`).
+OpenRouter IDs keep their own slash: `openrouter/anthropic/claude-haiku-5.5`.
+
+### Offline end-to-end test
+
+`mock_llm_server.py` is a stdlib OpenAI-compatible fake. With a real Pi binary,
+the test drives actual Pi compaction for all 8 strategies against it. It makes
+no network or billable calls and checks that each strategy called the intended
+summarizer and that both readers scored:
+
+```sh
+PI_BIN_FOR_TESTS=$(which pi) .venv/bin/python -m unittest routing_experiment.test_compaction_matrix -v
+```
+
+### Known limits
+
+- The reader is a Pi session holding summary plus kept messages, not
+  CompactBench's bare-artifact reader. Scores are not leaderboard-comparable.
+- Mock answers only check the plumbing. Real recall numbers require `--execute`.
+- Costs come from Pi's usage estimates. Reconcile them with OpenRouter generation metadata.
+- The estimator assumes list prices with no cache discount. Offline, it matched
+  measured call counts exactly and overstated input tokens by about 30%.
