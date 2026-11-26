@@ -5,6 +5,7 @@ from __future__ import annotations
 import unittest
 from decimal import Decimal
 from typing import Any, Mapping, Sequence
+from unittest.mock import Mock, patch
 
 from routing_experiment import (
     Candidate,
@@ -19,7 +20,7 @@ from routing_experiment import (
     choose_after_compaction,
 )
 from routing_experiment.__main__ import _run_dict
-from routing_experiment.openrouter import OpenRouterTransport
+from routing_experiment.openrouter import OpenRouterClient, OpenRouterTransport
 
 
 class FakeTransport:
@@ -61,6 +62,25 @@ def scenario() -> Scenario:
 
 
 class ExperimentTests(unittest.TestCase):
+    def test_metadata_lookup_retries_then_returns_reported_charge(self) -> None:
+        client = OpenRouterClient("test-key", metadata_attempts=3, metadata_delay_s=0.25)
+        metadata = {"total_cost": 0, "provider_name": "Provider A"}
+        client._json_request = Mock(side_effect=[RuntimeError("not ready"), {"data": None}, {"data": metadata}])
+        with patch("routing_experiment.openrouter.time.sleep") as sleep:
+            self.assertEqual(client.generation_metadata("gen-one"), metadata)
+        self.assertEqual(client._json_request.call_count, 3)
+        self.assertEqual([call.args for call in sleep.call_args_list], [(0.25,), (0.25,)])
+        self.assertTrue(all(call.args == ("https://openrouter.ai/api/v1/generation?id=gen-one",)
+                            for call in client._json_request.call_args_list))
+
+    def test_exhausted_metadata_lookup_preserves_unknown_cost(self) -> None:
+        client = OpenRouterClient("test-key", metadata_attempts=2)
+        client._json_request = Mock(side_effect=RuntimeError("unavailable"))
+        with patch("routing_experiment.openrouter.time.sleep") as sleep:
+            self.assertEqual(client.generation_metadata("gen-one"), {})
+        self.assertEqual(client._json_request.call_count, 2)
+        sleep.assert_called_once_with(0.5)
+
     def test_baseline_counts_every_step_and_keeps_unknown_cost_unknown(self) -> None:
         candidate = Candidate("A", "vendor/model-a")
         runs = ExperimentRunner(FakeTransport()).run_baseline(candidate, [scenario()], 2)

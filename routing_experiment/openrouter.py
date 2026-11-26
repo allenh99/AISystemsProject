@@ -13,13 +13,13 @@ import time
 from decimal import Decimal
 from typing import Any, Mapping, Sequence
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 from .core import Candidate, Generation
 
 
-class OpenRouterTransport:
+class OpenRouterClient:
     def __init__(
         self,
         api_key: str,
@@ -32,6 +32,8 @@ class OpenRouterTransport:
             raise ValueError("OpenRouter API key is required")
         if metadata_attempts < 1:
             raise ValueError("metadata_attempts must be >= 1")
+        if timeout_s <= 0 or metadata_delay_s < 0:
+            raise ValueError("timeout must be positive and metadata delay nonnegative")
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
         self.timeout_s = timeout_s
@@ -53,7 +55,8 @@ class OpenRouterTransport:
         except URLError as exc:
             raise RuntimeError(f"OpenRouter transport error: {exc.reason}") from None
 
-    def _generation_metadata(self, generation_id: str) -> dict[str, Any]:
+    def generation_metadata(self, generation_id: str) -> dict[str, Any]:
+        """Bounded retries for read-only billing lookup; never invent a charge."""
         url = f"{self.base_url}/generation?{urlencode({'id': generation_id})}"
         for attempt in range(self.metadata_attempts):
             try:
@@ -67,6 +70,16 @@ class OpenRouterTransport:
                 time.sleep(self.metadata_delay_s)
         # Missing metadata must stay missing; never synthesize a zero charge.
         return {}
+
+    def endpoints(self, model: str) -> dict[str, Any]:
+        return self._json_request(f"{self.base_url}/models/{quote(model, safe='/')}/endpoints")
+
+    def chat(self, body: Mapping[str, Any]) -> dict[str, Any]:
+        """One billable attempt. The caller journals before invoking this method."""
+        return self._json_request(f"{self.base_url}/chat/completions", body)
+
+
+class OpenRouterTransport(OpenRouterClient):
 
     def generate(
         self,
@@ -96,7 +109,7 @@ class OpenRouterTransport:
         response_time = time.monotonic() - started
 
         generation_id = response.get("id")
-        metadata = self._generation_metadata(generation_id) if generation_id else {}
+        metadata = self.generation_metadata(generation_id) if generation_id else {}
         usage = response.get("usage") or {}
         details = usage.get("prompt_tokens_details") or {}
         choices = response.get("choices") or []
