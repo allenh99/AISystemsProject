@@ -164,7 +164,8 @@ To complete the experiment, the remaining work is to:
 
 - Validate the integration with real Pi and two suitable provider endpoints.
 - Run matched continuations from the same compacted checkpoint to measure the
-  switching penalty before and after compaction.
+  switching penalty before and after compaction. The harness is
+  [phase1.py](../routing_experiment/phase1.py); it has not been run live yet.
 - Implement and calibrate the adaptive policy while preserving its interface.
 - Add reproducible coding tasks, clean repository resets, success checks, and
   full-task time limits and timing.

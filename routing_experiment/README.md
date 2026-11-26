@@ -395,6 +395,90 @@ use fake Pi hooks and fake HTTP responses (Node 22.6+ with type stripping);
 they do not require Pi, install packages, or make network requests. Live Pi
 and OpenRouter integration still requires a smoke test on the selected versions.
 
+## Phase 1 paired continuations (`phase1.py`)
+
+This measures hypotheses H1 and H2 from the experiment plan: how much provider
+cache reuse survives compaction, and whether switching from warm provider A to
+cold provider B costs less right after compaction than before it. It drives real
+Pi through real gateways (in-process `GatewayServer`, one per Pi process, each
+with its own journal), so every request has the gateway's usual metadata and
+billing rows.
+
+Each repeat:
+
+1. **Prime.** A tiny separate Pi session is sent to A and to B so Pi's shared
+   system prompt is equally warm on both. Without this, the first request B
+   ever sees also pays for that shared prefix and inflates whichever switch arm
+   runs first. `--no-prime` disables it.
+2. **Warm.** One Pi session on a gateway pinned to A receives `--warm-turns`
+   prompts of synthetic repository data (`--chunk-chars` each). A fixed-length,
+   run-unique marker appears in **every** turn, so neither the summary nor the
+   kept recent messages can match an earlier repeat's cached prefix.
+3. **Pre checkpoint.** The session file is copied. `pre_stay_A` and
+   `pre_switch_B` each resume a copy through a fresh gateway pinned to A or B
+   and send the same continuation prompt (one request each).
+4. **Compact once on A** (manual RPC `compact`, auto-compaction off, fixed
+   `--keep-recent-tokens`). Summary requests are identified by their position
+   in the warm journal, so the Pi bridge extension is not required.
+5. **Post checkpoint.** The compacted session is copied. `post_stay_A` and
+   `post_switch_B` resume copies of the *same* summary, as in step 3.
+
+Pair order alternates between repeats. Pi never receives `OPENROUTER_API_KEY`;
+it reaches OpenRouter only through the gateway token.
+
+```sh
+# Plan and list-price upper bound (no requests):
+python3 -m routing_experiment.phase1 --model AUTHOR/MODEL \
+  --provider-a EXACT_A --provider-b EXACT_B \
+  --pricing-manifest results/feasibility-01/manifest.json
+
+# Execute (billable); needs OPENROUTER_API_KEY and Pi on PATH or --pi-bin:
+python3 -m routing_experiment.phase1 --model AUTHOR/MODEL \
+  --provider-a EXACT_A --provider-b EXACT_B --repeats 3 \
+  --execute --output-dir results/phase1-01
+```
+
+Run the feasibility check first and choose a pair with `ready_for_cache_study`.
+Size `--chunk-chars` and `--warm-turns` so the warm prompt is well above both
+providers' minimum cacheable prefix and below the context limit.
+
+Outputs (the directory must not exist):
+
+| Path | Contents |
+| --- | --- |
+| `manifest.json` | Pi version, harness commit, configuration, compaction settings, continuation prompt |
+| `journals/<run_id>.jsonl` | Gateway journals: primes, warm + compaction, and one per arm (metadata only) |
+| `sessions/` | Pi session checkpoints and per-arm copies (synthetic data only), for audit |
+| `repeats.jsonl` | Per-repeat record: marker, order, run IDs, compaction token estimates |
+| `billing/auto-01.jsonl` | Automatic read-only lookups for charges still pending after the run |
+| `summary.json` | Per-arm usage, cost, provider; switch penalties; H1 fields; problems |
+
+Per repeat, `switch_penalty.pre` and `.post` are `switch - stay` for cost,
+uncached input tokens, and cached tokens. `post_minus_pre_cost_usd < 0` supports
+H2. The dollar penalty mixes the cache effect with any A/B price difference;
+the uncached-token penalty does not. `h1` reports the first post-compaction
+cached fraction on A and absolute cached tokens before vs after. Unknown cache
+counts or charges stay `null`, and a missing charge makes totals `null`.
+`problems` lists arms with no single completed request, failed status, or an
+unresolved actual provider.
+
+If charges are still pending, run `reconcile.py` later with
+`--journals results/phase1-01/journals/*.jsonl --output results/phase1-01/billing/manual-01.jsonl`,
+then `python3 -m routing_experiment.phase1 --summarize results/phase1-01`,
+which writes `summary-reconciled.json` and makes no requests.
+
+Known limits:
+
+- Pi runs with `--no-tools`, so each prompt is exactly one request and the shared
+  prefix is only Pi's system prompt (about 600 tokens), which may be below a
+  provider's minimum cacheable length. Coding-task prefixes with tool schemas are
+  Phase 2's job.
+- No serialized-prompt longest-common-prefix bound is computed; the gateway
+  deliberately does not log prompts.
+- The offline end-to-end test uses a fake OpenRouter whose prefix cache is
+  message-granular. It checks the harness and the expected pattern, not real
+  provider behavior.
+
 ## Compaction strategy x model matrix (`compaction_matrix.py`)
 
 This answers: *for two arbitrary models, which Pi compaction strategy preserves
