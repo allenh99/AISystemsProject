@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import http.client
 import json
 import os
@@ -16,7 +17,10 @@ from typing import Any
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+from .compaction import CompactionTracker, SynchronizationError
 from .openrouter import OpenRouterClient
+from .policy import (CompactionAwarePlaceholder, FixedPolicy, NativeStickyPolicy, RequestInfo,
+                     RequestPricePolicy, RoutingDecision, RoutingPolicy, RoutingState, load_request_prices)
 from .telemetry import Journal, billing_fields, pinned_provider, usage_fields
 
 
@@ -87,25 +91,38 @@ class GatewayServer(ThreadingHTTPServer):
     block_on_close = True
 
     def __init__(self, address: tuple[str, int], *, client: OpenRouterClient, journal: Journal,
-                 model: str, provider: str | None, run_id: str, token: str) -> None:
+                 model: str, provider: str | None, run_id: str, token: str,
+                 policy: RoutingPolicy | None = None, require_compaction_events: bool = False) -> None:
         if address[0] != "127.0.0.1":
             raise ValueError("gateway binds only to 127.0.0.1")
         if not all((model, run_id, token)):
             raise ValueError("model, run ID, and local gateway token are required")
         self.client, self.journal = client, journal
         self.model, self.provider, self.run_id, self.token = model, provider, run_id, token
+        self.policy = policy or (FixedPolicy(provider) if provider else NativeStickyPolicy())
+        if isinstance(self.policy, CompactionAwarePlaceholder) and not provider:
+            raise ValueError("the adaptive placeholder requires an initial provider")
+        self.compaction = CompactionTracker(run_id, required=require_compaction_events or
+                                            isinstance(self.policy, CompactionAwarePlaceholder))
         self.run_lock = threading.Lock()
         self.billing = ThreadPoolExecutor(max_workers=1, thread_name_prefix="billing")
         super().__init__(address, GatewayHandler)
 
-    def route_request(self, body: dict[str, Any]) -> str:
-        """Apply this run's routing fields and return the policy name for logging."""
+    def route_request(self, body: dict[str, Any]) -> tuple[RoutingDecision, RequestInfo]:
+        """Choose once per accepted request, then apply only routing fields."""
+        state = RoutingState(self.provider, self.compaction.active_id, self.compaction.pending_id)
+        info = RequestInfo(body, kind="compaction" if state.active_compaction_id else "agent",
+                           compaction_id=state.active_compaction_id or state.pending_boundary_id,
+                           first_post_compaction=state.pending_boundary_id is not None)
+        decision = self.policy.choose(info, state)
         body["session_id"] = self.run_id
-        if self.provider:
-            body["provider"] = pinned_provider(self.provider)
-            return "fixed"
-        body.pop("provider", None)
-        return "native_sticky"
+        if decision.provider:
+            body["provider"] = pinned_provider(decision.provider)
+        else:
+            body.pop("provider", None)
+        self.provider = decision.provider
+        self.compaction.pending_id = None
+        return decision, info
 
     def record_billing(self, request_id: str, generation_id: str) -> None:
         try:
@@ -150,7 +167,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
             self.json_response(404, {"error": "unknown route"})
 
     def do_POST(self) -> None:
-        if self.path != "/v1/chat/completions":
+        if self.path not in ("/v1/chat/completions", "/events"):
             self.json_response(404, {"error": "unknown route"})
             return
         expected = f"Bearer {self.server.token}"
@@ -170,6 +187,11 @@ class GatewayHandler(BaseHTTPRequestHandler):
             if len(raw) != length:
                 raise ValueError("incomplete request body")
             body = json.loads(raw)
+            if self.path == "/events":
+                if not isinstance(body, dict):
+                    raise ValueError("event must be an object")
+                self.handle_event(body)
+                return
             if not isinstance(body, dict) or body.get("model") != self.server.model:
                 raise ValueError("request must use the configured model")
             if "models" in body or "route" in body:
@@ -186,7 +208,36 @@ class GatewayHandler(BaseHTTPRequestHandler):
             self.json_response(409, {"error": "a generation is already active for this run"})
             return
         try:
+            try:
+                self.server.compaction.check_request(self.headers)
+            except SynchronizationError as exc:
+                self.server.journal.write("synchronization_error", run_id=self.server.run_id,
+                                          reason=str(exc), invalid=self.server.compaction.invalid)
+                self.json_response(409, {"error": str(exc)})
+                return
             self.forward(body)
+        finally:
+            self.server.run_lock.release()
+
+    def handle_event(self, body: dict[str, Any]) -> None:
+        # Pi can see [DONE] just before the previous handler finishes journaling.
+        # Wait for that handler instead of racing the compaction state transition.
+        if not self.server.run_lock.acquire(timeout=self.server.client.timeout_s):
+            self.json_response(409, {"error": "generation still active; event was not applied"})
+            return
+        try:
+            try:
+                changed = self.server.compaction.event(body)
+            except (ValueError, SynchronizationError) as exc:
+                self.server.journal.write("synchronization_error", run_id=self.server.run_id,
+                                          reason=str(exc), invalid=self.server.compaction.invalid)
+                self.json_response(409, {"error": str(exc)})
+                return
+            if changed:
+                self.server.journal.write("pi_event", **{k: v for k, v in body.items() if k != "event"},
+                                          pi_event=body["event"])
+            self.json_response(200, {"status": "accepted" if changed else "duplicate",
+                                     "run_id": self.server.run_id, "protocol": 1})
         finally:
             self.server.run_lock.release()
 
@@ -195,10 +246,20 @@ class GatewayHandler(BaseHTTPRequestHandler):
         request_id = uuid4().hex
         started = time.monotonic()
         observer = StreamObserver(started)
-        policy = server.route_request(body)
+        previous_provider = server.provider
+        try:
+            decision, info = server.route_request(body)
+        except ValueError as exc:
+            self.json_response(400, {"error": str(exc)})
+            return
         common = {"run_id": server.run_id, "request_id": request_id,
-                  "model": server.model, "requested_provider": server.provider,
-                  "policy": policy}
+                  "model": server.model, "requested_provider": decision.provider,
+                  "policy": decision.policy, "kind": info.kind, "compaction_id": info.compaction_id,
+                  "first_post_compaction": info.first_post_compaction}
+        server.journal.write("routing_decision", **common, previous_provider=previous_provider,
+                              switched=decision.provider != previous_provider and previous_provider is not None,
+                              reason=decision.reason, implemented=decision.implemented,
+                              estimates=dict(decision.estimates))
         server.journal.write("request_started", **common, stream=body.get("stream", False))
         url = urlsplit(server.client.base_url)
         connection: http.client.HTTPConnection | None = None
@@ -289,9 +350,14 @@ class GatewayHandler(BaseHTTPRequestHandler):
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True)
-    routing = parser.add_mutually_exclusive_group(required=True)
+    routing = parser.add_mutually_exclusive_group()
     routing.add_argument("--provider", help="Exact fixed OpenRouter endpoint slug")
     routing.add_argument("--native-sticky", action="store_true")
+    parser.add_argument("--policy", choices=("fixed", "native-sticky", "request-price", "compaction-aware-placeholder"))
+    parser.add_argument("--initial-provider", help="Starting endpoint for the adaptive placeholder")
+    parser.add_argument("--pricing-manifest", type=Path, help="Feasibility manifest for request-price routing")
+    parser.add_argument("--expected-output-tokens", type=int, default=256)
+    parser.add_argument("--require-compaction-events", action="store_true", help="Wait for the Pi bridge before accepting generations")
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--journal", type=Path, required=True)
     parser.add_argument("--port", type=int, default=8787)
@@ -302,14 +368,50 @@ def main() -> None:
         parser.error("set OPENROUTER_API_KEY and ROUTING_GATEWAY_TOKEN")
     if not 0 <= args.port <= 65535 or args.timeout_seconds <= 0:
         parser.error("invalid port or timeout")
+    name = args.policy or ("fixed" if args.provider else "native-sticky" if args.native_sticky else None)
+    try:
+        if name is None:
+            raise ValueError("select --policy, --provider, or --native-sticky")
+        if args.provider and name != "fixed" or args.native_sticky and name != "native-sticky":
+            raise ValueError("legacy routing flags conflict with --policy")
+        if args.initial_provider and name != "compaction-aware-placeholder":
+            raise ValueError("--initial-provider is only for the adaptive placeholder")
+        if args.pricing_manifest and name != "request-price":
+            raise ValueError("--pricing-manifest is only for request-price routing")
+        provider = args.provider
+        manifest_hash = None
+        if name == "fixed":
+            if not provider:
+                raise ValueError("fixed routing requires --provider")
+            policy = FixedPolicy(provider)
+        elif name == "native-sticky":
+            policy = NativeStickyPolicy()
+        elif name == "request-price":
+            if not args.pricing_manifest:
+                raise ValueError("request-price requires --pricing-manifest")
+            policy = RequestPricePolicy(load_request_prices(args.pricing_manifest, args.model), args.expected_output_tokens)
+            manifest_hash = hashlib.sha256(args.pricing_manifest.read_bytes()).hexdigest()
+        else:
+            provider = args.initial_provider
+            if not provider:
+                raise ValueError("adaptive placeholder requires --initial-provider")
+            policy = CompactionAwarePlaceholder()
+    except (ValueError, OSError, KeyError, TypeError, ArithmeticError) as exc:
+        parser.error(str(exc))
     client = OpenRouterClient(key, timeout_s=args.timeout_seconds)
     try:
         with Journal(args.journal) as journal:
             with GatewayServer(("127.0.0.1", args.port), client=client, journal=journal,
-                               model=args.model, provider=args.provider,
-                               run_id=args.run_id, token=token) as server:
+                               model=args.model, provider=provider, policy=policy,
+                               run_id=args.run_id, token=token,
+                               require_compaction_events=args.require_compaction_events) as server:
                 journal.write("gateway_started", run_id=args.run_id, model=args.model,
-                              requested_provider=args.provider, port=server.server_port)
+                              requested_provider=provider, policy=policy.name, port=server.server_port,
+                              require_compaction_events=server.compaction.required,
+                              pricing_manifest_sha256=manifest_hash,
+                              expected_output_tokens=args.expected_output_tokens if name == "request-price" else None,
+                              prices={slug: {"input": str(p.input), "output": str(p.output), "request": str(p.request)}
+                                      for slug, p in policy.prices.items()} if isinstance(policy, RequestPricePolicy) else None)
                 print(f"Gateway ready at http://127.0.0.1:{server.server_port}/v1", flush=True)
                 try:
                     server.serve_forever()

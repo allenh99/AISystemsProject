@@ -1,6 +1,6 @@
 # Compaction routing experiments
 
-This package implements **request replay**, endpoint feasibility checks, a **streaming local gateway**, and a separate Pi compaction pilot for the [experiment plan](../compaction-aware-routing-experiment-plan.md). The replay runner itself does not drive Pi or create compaction: a `post_compaction` step is a supplied prompt snapshot with a phase label. Its tiny example is only a shape check. Live compaction-aware switching and coding-task grading remain future work.
+This package implements **request replay**, endpoint feasibility checks, a **streaming local gateway**, compaction-event integration, routing baselines, and a separate Pi compaction pilot for the [experiment plan](../compaction-aware-routing-experiment-plan.md). The replay runner itself does not drive Pi or create compaction: a `post_compaction` step is a supplied prompt snapshot with a phase label. Its tiny example is only a shape check. The adaptive policy is a clearly labeled placeholder that stays on its current provider. Coding-task grading remains future work.
 
 `Candidate(label, model_id, provider_slug)` supports either two different models or the same model pinned to two provider endpoints. Keep the model identical when the causal question is provider switching; changing models also changes capability and task quality. The replay `Transport` and the HTTP gateway share `OpenRouterClient` billing/discovery facilities; the gateway does not replay snapshots.
 
@@ -244,19 +244,153 @@ remain unresolved and require a usage-ledger audit. Sum one resolved charge
 per request, never all event rows. Ctrl-C drains active request handlers and
 billing work; hard termination can leave pending records for reconciliation.
 
-The gateway currently has no Pi compaction-event listener, automatic switching,
-summary classification, checkpoint forking, task grading, or task wall-time
-limit. A compaction request routed through it is forwarded and billed like any
-other request, but is not yet labeled as compaction.
+With the Pi extension below, the gateway labels compaction calls and the first
+request after successful compaction. It does not fork checkpoints, grade
+coding tasks, or enforce a task wall-time limit. The adaptive algorithm itself
+remains unimplemented.
+
+## Compaction integration and routing policies
+
+Policy implementations live in `policy.py`; `GatewayServer.route_request()`
+calls `policy.choose(RequestInfo, RoutingState)` and applies its decision.
+`compaction.py` owns event ordering and boundary tracking. The existing
+forecast/cost helper functions remain available but are not wired to the
+placeholder. No new Python dependencies are required.
+
+| CLI selection | Implementation | Behavior |
+| --- | --- | --- |
+| `--provider EXACT_A` or `--policy fixed --provider EXACT_A` | `FixedPolicy` | Always pin A; use B for the other fixed baseline |
+| `--native-sticky` or `--policy native-sticky` | `NativeStickyPolicy` | Omit manual routing; keep one stable OpenRouter session ID |
+| `--policy request-price --pricing-manifest FILE` | `RequestPricePolicy` | Choose the lowest forecast cost on every request, including summary requests |
+| `--policy compaction-aware-placeholder --initial-provider EXACT_A` | `CompactionAwarePlaceholder` | Stay on A, including after successful compaction |
+
+The price baseline reads the selected endpoint list from the feasibility
+`manifest.json`, whose model must match `--model`. It freezes flat input,
+output, and per-request prices at startup; the journal records those prices
+and the manifest SHA-256. Missing/invalid prices and ambiguous endpoint tag
+prefixes are rejected. It uses the same forecast for all endpoints:
+
+```text
+input estimate = ceil(UTF-8 byte length of serialized messages/tools/response_format / 4)
+output estimate = min(configured expected output, any supplied output cap)
+request estimate = input estimate * input price + output estimate * output price + request fee
+```
+
+This byte-based input proxy is **not a tokenizer or measured usage**. The output
+forecast defaults to 256; set `--expected-output-tokens` from a pilot before
+main runs. Choose flat-price endpoints and text coding workloads; the baseline
+does not model multimodal charges or context-dependent price tiers. It ignores
+cached reads/writes and future switching penalties by design. Ties are broken
+by endpoint tag. It may always pick the same provider. Final cost still comes
+from generation billing, not this estimate.
+
+Example price baseline:
+
+```sh
+python3 -m routing_experiment.gateway \
+  --model AUTHOR/MODEL --policy request-price \
+  --pricing-manifest results/feasibility-01/manifest.json \
+  --expected-output-tokens 256 --require-compaction-events \
+  --run-id task1-price-01 --journal results/task1-price-01.jsonl
+```
+
+To run the adaptive placeholder, start the gateway in one terminal:
+
+```sh
+python3 -m routing_experiment.gateway \
+  --model AUTHOR/MODEL --policy compaction-aware-placeholder \
+  --initial-provider EXACT_A \
+  --run-id task1-placeholder-01 --journal results/task1-placeholder-01.jsonl
+```
+
+Use the isolated Pi `models.json` configuration described above. In the Pi
+terminal, set the same `ROUTING_GATEWAY_TOKEN`, set the matching run ID, and
+load the extension (use an absolute extension path if Pi runs in another repo):
+
+```sh
+export ROUTING_RUN_ID=task1-placeholder-01
+export ROUTING_GATEWAY_URL=http://127.0.0.1:8787
+pi --provider openrouter --model AUTHOR/MODEL \
+  -e "$PWD/routing_experiment/pi-compaction.ts"
+```
+
+The extension observes `session_before_compact`, `session_compact`, and
+`session_compact_failed`. It does not generate or modify summaries, change
+compaction thresholds, or trigger compaction. Use `/compact` for a smoke test;
+normal Pi automatic compaction uses the same hooks. Do not disable extensions
+for this integration; the existing CompactBench pilot's `--no-extensions`
+mode is a separate diagnostic and does not load this bridge automatically.
+
+`pi-compaction.ts` uses Pi's documented
+[compaction and provider-header hooks](https://docs.pi.dev/latest/extensions).
+It registers with authenticated `POST /events`, then awaits acknowledgement
+of every start/success/failure notification. Notifications include unique run,
+bridge, and compaction IDs, the reason (`manual`, `threshold`, or `overflow`),
+available token estimates, and retry/cancellation flags. Summary text and
+error message text are not transmitted. The post-compaction context count
+comes from Pi's `getContextUsage()` and remains an estimate.
+
+The `before_provider_headers` hook marks each call as `agent` or `compaction`.
+The gateway checks those headers against its acknowledged state and does not
+forward the experiment headers upstream. This detects missing terminal events
+instead of silently treating a normal request as a summarization request.
+The installed Pi version must support these hooks for both ordinary and
+summary calls. Unsupported/missing hooks cause requests to be rejected, not
+silently treated as valid experimental data.
+
+The adaptive placeholder always requires bridge registration before accepting
+requests. For baseline runs, add `--require-compaction-events` to enforce the
+same requirement. Legacy fixed/sticky commands still work without the bridge;
+once a bridge registers, its phase headers are mandatory for that run.
+
+Event behavior:
+
+- Start: summary requests are tagged `kind=compaction` with their compaction ID.
+- Success: the next accepted model request is tagged `first_post_compaction=true`.
+- Failure/cancellation: return to ordinary requests without creating a boundary.
+- Exact duplicate events: acknowledged without applying the transition again.
+- Conflicting/out-of-order events or mismatched request phases: invalidate the
+  run and reject further generations; start a fresh gateway/run ID.
+
+The first-post marker refers to the first accepted request attempt, even if
+that attempt later fails. Client retries remain separately billed attempts
+and do not recreate the boundary. The gateway can process multiple compactions
+in a run, with at least one post-compaction request between successful ones.
+An event waits for an active handler to finish journaling before changing state.
+Billing lookup is independent of these transitions.
+
+The extension aborts the current Pi activity and marks future request headers
+invalid when synchronization fails. Stop that experiment and restart with a
+new run ID. Use one Pi session per gateway process; reload, fork, or session
+replacement requires a new gateway. Events are acknowledged, not automatically
+retried by the extension; an uncertain delivery is treated as a failed run.
+
+Every generation gets a `routing_decision` event with policy, requested/previous
+provider, selection-change flag, reason, forecast details, compaction ID, and
+phase. Actual provider attribution still comes from billing. The first
+selection from no endpoint is not counted as a switch.
+
+The placeholder logs `policy=compaction_aware_placeholder` and
+`implemented=false`; at the boundary its reason is
+`adaptive_policy_not_implemented`. **Do not label these runs as results from
+the adaptive algorithm.** Replace `CompactionAwarePlaceholder.choose()` with
+the future boundary decision, retaining the interface and measurement fields.
+Tests use a separate test-only switching policy to verify the plumbing without
+implementing or claiming an adaptive strategy.
 
 ## Offline verification
 
 ```sh
 python3 -m unittest discover -s routing_experiment -t . -v
+node --experimental-strip-types --test routing_experiment/test_pi_compaction.mjs
 ```
 
 Tests use local fake HTTP servers and require permission to bind localhost;
 they make no external API requests. They cover endpoint selection, tool
 round trips, cache isolation, billing recovery, fragmented SSE/tool streams,
 incremental delivery, asynchronous billing, native sticky routing, upstream
-errors, truncated streams, disconnects, and preservation of metadata-only logs.
+errors, truncated streams, disconnects, compaction success/failure/duplicates,
+boundary routing, and preservation of metadata-only logs. The extension tests
+use fake Pi hooks and fake HTTP responses (Node 22.6+ with type stripping);
+they do not require Pi, install packages, or make network requests. Live Pi
+and OpenRouter integration still requires a smoke test on the selected versions.

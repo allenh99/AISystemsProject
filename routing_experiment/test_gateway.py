@@ -6,6 +6,7 @@ import tempfile
 import threading
 import time
 import unittest
+from decimal import Decimal
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -14,6 +15,8 @@ from unittest.mock import Mock
 from .gateway import GatewayHandler, GatewayServer, StreamObserver
 from .openrouter import OpenRouterClient
 from .telemetry import Journal
+from .policy import CompactionAwarePlaceholder, RequestPricePolicy, RequestPrices, RoutingDecision
+from .test_compaction import event, phase_headers
 
 
 def sse(event):
@@ -77,7 +80,7 @@ class Upstream(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def running_gateway(mode="normal", provider="alpha", billing_gate=None):
+def running_gateway(mode="normal", provider="alpha", billing_gate=None, policy=None, require_events=False):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "events.jsonl"
         with ThreadingHTTPServer(("127.0.0.1", 0), Upstream) as upstream, Journal(path) as journal:
@@ -93,7 +96,8 @@ def running_gateway(mode="normal", provider="alpha", billing_gate=None):
             client.generation_metadata = metadata
             try:
                 with GatewayServer(("127.0.0.1", 0), client=client, journal=journal, model="same/model",
-                                   provider=provider, run_id="run-one", token="local-secret") as gateway:
+                                   provider=provider, run_id="run-one", token="local-secret", policy=policy,
+                                   require_compaction_events=require_events) as gateway:
                     worker = threading.Thread(target=gateway.serve_forever)
                     worker.start()
                     try:
@@ -109,11 +113,11 @@ def running_gateway(mode="normal", provider="alpha", billing_gate=None):
                 thread.join()
 
 
-def request(gateway, body=None, token="local-secret"):
+def request(gateway, body=None, token="local-secret", headers=None):
     client = http.client.HTTPConnection("127.0.0.1", gateway.server_port, timeout=3)
     body = body if body is not None else {"model": "same/model", "messages": [{"role": "user", "content": "private prompt"}], "stream": True}
     client.request("POST", "/v1/chat/completions", json.dumps(body),
-                   {"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+                   {"Authorization": f"Bearer {token}", "Content-Type": "application/json", **(headers or {})})
     return client, client.getresponse()
 
 
@@ -127,6 +131,95 @@ def wait_rows(path, event):
 
 
 class GatewayTests(unittest.TestCase):
+    def post_event(self, gateway, body, expected=200):
+        client = http.client.HTTPConnection("127.0.0.1", gateway.server_port, timeout=3)
+        client.request("POST", "/events", json.dumps(body), {"Authorization": "Bearer local-secret"})
+        response = client.getresponse()
+        self.assertEqual(response.status, expected)
+        result = json.loads(response.read())
+        client.close()
+        return result
+
+    def complete(self, gateway, headers):
+        client, response = request(gateway, headers=headers)
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.read(), STREAM)
+        client.close()
+
+    def test_compaction_boundary_switches_once_with_test_only_policy(self):
+        class TestPolicy:
+            name = "test_only_boundary_switch"
+            def choose(self, info, state):
+                return RoutingDecision("beta" if info.first_post_compaction else state.current_provider,
+                                       self.name, "test_only")
+        with running_gateway(policy=TestPolicy(), require_events=True) as (gateway, upstream, path):
+            self.post_event(gateway, event("bridge_ready"))
+            self.complete(gateway, phase_headers())
+            self.post_event(gateway, event("started"))
+            self.complete(gateway, phase_headers("compaction", "c1"))
+            self.post_event(gateway, event("succeeded"))
+            self.complete(gateway, phase_headers())
+            self.assertEqual(self.post_event(gateway, event("succeeded"))["status"], "duplicate")
+            self.complete(gateway, phase_headers())
+            # Barrier waits for final response journaling without altering state.
+            self.post_event(gateway, event("bridge_ready"))
+            decisions = [json.loads(line) for line in path.read_text().splitlines() if json.loads(line)["event"] == "routing_decision"]
+            self.assertEqual([r["kind"] for r in decisions], ["agent", "compaction", "agent", "agent"])
+            self.assertEqual([r["first_post_compaction"] for r in decisions], [False, False, True, False])
+            self.assertEqual([call[0]["provider"]["order"] for call in upstream.calls], [["alpha"], ["alpha"], ["beta"], ["beta"]])
+
+    def test_placeholder_requires_bridge_and_never_switches(self):
+        with running_gateway(policy=CompactionAwarePlaceholder()) as (gateway, upstream, path):
+            client, response = request(gateway)
+            self.assertEqual(response.status, 409)
+            response.read(); client.close()
+            self.assertEqual(upstream.calls, [])
+            self.post_event(gateway, event("bridge_ready"))
+            self.post_event(gateway, event("started"))
+            self.complete(gateway, phase_headers("compaction", "c1"))
+            self.post_event(gateway, event("failed", aborted=True))
+            self.complete(gateway, phase_headers())
+            self.post_event(gateway, event("started", "c2"))
+            self.complete(gateway, phase_headers("compaction", "c2"))
+            self.post_event(gateway, event("succeeded", "c2"))
+            self.complete(gateway, phase_headers())
+            self.post_event(gateway, event("bridge_ready"))
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            decisions = [r for r in rows if r["event"] == "routing_decision"]
+            self.assertTrue(all(r["requested_provider"] == "alpha" and not r["implemented"] for r in decisions))
+            self.assertEqual(sum(r["first_post_compaction"] for r in decisions), 1)
+            self.assertEqual(decisions[-1]["reason"], "adaptive_policy_not_implemented")
+
+    def test_missed_compaction_end_rejects_request_before_upstream(self):
+        with running_gateway(require_events=True) as (gateway, upstream, path):
+            self.post_event(gateway, event("bridge_ready"))
+            self.post_event(gateway, event("started"))
+            client, response = request(gateway, headers=phase_headers())
+            self.assertEqual(response.status, 409)
+            response.read(); client.close()
+            self.assertEqual(upstream.calls, [])
+            self.assertTrue(gateway.compaction.invalid)
+
+    def test_price_policy_routes_actual_requests_and_logs_forecasts(self):
+        policy = RequestPricePolicy({
+            "alpha": RequestPrices(Decimal("0.001"), Decimal("0.1")),
+            "beta": RequestPrices(Decimal("0.01"), Decimal("0.001")),
+        }, expected_output_tokens=100)
+        with running_gateway(provider=None, policy=policy) as (gateway, upstream, path):
+            self.post_event(gateway, event("bridge_ready"))
+            for content in ("hi", "x" * 20000):
+                client, response = request(gateway, {"model": "same/model", "stream": True,
+                    "messages": [{"role": "user", "content": content}]}, headers=phase_headers())
+                self.assertEqual(response.read(), STREAM)
+                client.close()
+                self.post_event(gateway, event("bridge_ready"))
+            self.assertEqual([call[0]["provider"]["order"] for call in upstream.calls], [["beta"], ["alpha"]])
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            decisions = [r for r in rows if r["event"] == "routing_decision"]
+            self.assertEqual([r["switched"] for r in decisions], [False, True])
+            self.assertEqual(decisions[1]["policy"], "request_price")
+            self.assertEqual(set(decisions[1]["estimates"]["estimated_costs_usd"]), {"alpha", "beta"})
+
     def test_parser_handles_fragmented_multiline_unicode_and_ignores_role_and_comments(self):
         observer = StreamObserver(time.monotonic())
         observer.feed(b": ping\n\ndata: {\"id\":\"gen\",\n")
