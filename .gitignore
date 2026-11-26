@@ -12,4 +12,5 @@ results/**
 !results/**/summary-reconciled.json
 !results/**/endpoint-snapshot.json
 !results/**/report.json
+!results/**/*.csv
 .env

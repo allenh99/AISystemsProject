@@ -468,6 +468,10 @@ If charges are still pending, run `reconcile.py` later with
 then `python3 -m routing_experiment.phase1 --summarize results/phase1-01`,
 which writes `summary-reconciled.json` and makes no requests.
 
+For plotting, `python3 -m routing_experiment.export_csv results/phase1-01` writes
+`phase1_arms.csv` and `phase1_penalties.csv`; it also exports a compaction-matrix
+`report.json`. See [results/README.md](../results/README.md#plotting).
+
 Known limits:
 
 - Pi runs with `--no-tools`, so each prompt is exactly one request and the shared

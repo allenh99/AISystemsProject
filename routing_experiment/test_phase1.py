@@ -154,6 +154,9 @@ class FakeOpenRouter(BaseHTTPRequestHandler):
         gid = parse_qs(urlsplit(self.path).query).get("id", [""])[0]
         with self.server.lock:
             seen = self.server.lookups[gid] = self.server.lookups.get(gid, 0) + 1
+        if seen <= self.server.drop_lookups:
+            self.close_connection = True  # drop without a response, like a network hiccup
+            return
         # Billing lags: the gateway's own 3 attempts miss, so the harness must reconcile.
         meta = self.server.generations.get(gid) if seen > self.server.billing_lag else None
         self._send(200 if meta else 404, json.dumps({"data": meta} if meta else {}).encode(), "application/json")
@@ -186,6 +189,32 @@ class FakeOpenRouter(BaseHTTPRequestHandler):
         self._send(200, data, "text/event-stream")
 
 
+class ReconcileTests(unittest.TestCase):
+    def test_dropped_billing_connections_leave_charges_pending_without_crashing(self) -> None:
+        from .openrouter import OpenRouterClient
+        from .phase1 import reconcile_pending
+
+        upstream = ThreadingHTTPServer(("127.0.0.1", 0), FakeOpenRouter)
+        upstream.generations, upstream.lookups, upstream.lock = {"gen-1": {"total_cost": 1}}, {}, threading.Lock()
+        upstream.billing_lag, upstream.drop_lookups = 0, 99
+        threading.Thread(target=upstream.serve_forever, daemon=True).start()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp)
+                (out / "journals").mkdir()
+                (out / "billing").mkdir()
+                (out / "journals" / "r.jsonl").write_text(json.dumps(
+                    {"event": "request_finished", "request_id": "q1", "run_id": "r", "generation_id": "gen-1"}) + "\n")
+                client = OpenRouterClient("k", base_url=f"http://127.0.0.1:{upstream.server_port}/api/v1",
+                                          timeout_s=5, metadata_attempts=1)
+                self.assertEqual(reconcile_pending(out, client, "auto-01"), 1)
+                row = json.loads((out / "billing" / "auto-01.jsonl").read_text())
+                self.assertEqual((row["request_id"], row["billing_status"]), ("q1", "pending"))
+        finally:
+            upstream.shutdown()
+            upstream.server_close()
+
+
 @unittest.skipUnless(PI_BIN, "needs PI_BIN_FOR_TESTS")
 class EndToEndFakeOpenRouterTests(unittest.TestCase):
     def test_two_repeats_produce_paired_arms_with_expected_cache_pattern(self) -> None:
@@ -193,7 +222,7 @@ class EndToEndFakeOpenRouterTests(unittest.TestCase):
 
         upstream = ThreadingHTTPServer(("127.0.0.1", 0), FakeOpenRouter)
         upstream.cache, upstream.generations, upstream.calls, upstream.lookups = {}, {}, [], {}
-        upstream.billing_lag = 3
+        upstream.billing_lag, upstream.drop_lookups = 3, 0
         upstream.lock = threading.Lock()
         threading.Thread(target=upstream.serve_forever, daemon=True).start()
         try:
@@ -237,6 +266,9 @@ class EndToEndFakeOpenRouterTests(unittest.TestCase):
                 self.assertTrue((out / "billing" / "auto-01.jsonl").is_file())  # lagging charges reconciled
                 self.assertIsNotNone(summary["aggregate"]["total_cost_usd"])
                 self.assertEqual(summarize_dir(out)["aggregate"], summary["aggregate"])
+                from .export_csv import export
+                written = export(out)  # real harness output flattens cleanly
+                self.assertEqual((written["phase1_arms.csv"], written["phase1_penalties.csv"]), (8, 2))
                 # Journals stay metadata-only: no synthetic repository text leaks into them.
                 for journal in (out / "journals").glob("*.jsonl"):
                     self.assertNotIn("LIMIT_000", journal.read_text())

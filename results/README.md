@@ -17,10 +17,44 @@ Pi session copies, and per-arm Pi config stay on the machine that ran them
 | `summary.json` | feasibility, phase1 | Checks or per-arm results, switch penalties, totals, problems |
 | `summary-reconciled.json` | `phase1 --summarize` | Summary recomputed after late billing reconciliation |
 | `report.json` | compaction_matrix, compactbench_pi | Per-case/strategy scores and costs (name `--output` `report.json`) |
+| `*.csv` | `export_csv` | Tidy tables for plotting, derived from the summaries above |
 
 Keep the raw folders until the analysis is final: `summary.json` can be
 recomputed from them, but not the other way round. Back them up outside git if
 they matter (for example, a zip of the run folder in shared storage).
+
+## Plotting
+
+The JSON summaries are nested. Flatten them into tidy CSV files, one row per
+observation, with:
+
+```sh
+python3 -m routing_experiment.export_csv results/phase1-01 results/matrix-01
+```
+
+| File | One row per | Typical plot |
+| --- | --- | --- |
+| `phase1_arms.csv` | arm x repeat (`stage` pre/post, `route` stay/switch) | Cached vs uncached tokens per arm; cost per arm |
+| `phase1_penalties.csv` | repeat | Slope plot of `pre_penalty_*` vs `post_penalty_*` (H2); `post_stay_cached_fraction` (H1) |
+| `matrix_reads.csv` | case x strategy x cycle x reader | Score vs `cycle` by strategy; score vs cost; strategy x family heatmap |
+| `matrix_errors.csv` | failed case x strategy | Check before plotting; failed rows are not in `matrix_reads.csv` |
+
+Exports read only tracked files, so anyone with the repo can rerun them. Phase 1
+prefers `summary-reconciled.json` when it exists. Empty cells mean unknown (NA in
+R and pandas), never zero; drop or flag them deliberately. Costs keep their exact
+decimal text and parse as numbers. In R:
+
+```r
+library(ggplot2)
+pen <- read.csv("results/phase1-01/phase1_penalties.csv")
+long <- rbind(data.frame(repeat_id = pen$repeat_id, stage = "pre", usd = pen$pre_penalty_cost_usd),
+              data.frame(repeat_id = pen$repeat_id, stage = "post", usd = pen$post_penalty_cost_usd))
+long$stage <- factor(long$stage, c("pre", "post"))
+ggplot(long, aes(stage, usd, group = repeat_id)) + geom_line() + geom_point() +
+  labs(y = "Switch penalty (USD, switch - stay)")
+```
+
+The plan's cost-versus-wall-time figure needs Phase 2 task runs; nothing exports it yet.
 
 ## Folder names
 

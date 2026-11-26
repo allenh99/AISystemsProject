@@ -429,7 +429,11 @@ def reconcile_pending(out: Path, client: OpenRouterClient, name: str) -> int:
     with Journal(out / "billing" / f"{name}.jsonl") as journal:
         for row in pending.values():
             gid = row.get("generation_id")
-            journal.write("billing", **row, **billing_fields(client.generation_metadata(gid) if gid else {}))
+            try:
+                metadata = client.generation_metadata(gid) if gid else {}
+            except Exception:  # e.g. RemoteDisconnected escapes OpenRouterClient; stay pending
+                metadata = {}
+            journal.write("billing", **row, **billing_fields(metadata))
     return len(pending)
 
 
