@@ -24,6 +24,7 @@ Without --execute this prints the plan and a list-price estimate only.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import secrets
@@ -455,18 +456,38 @@ def _git_commit() -> str | None:
         return None
 
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def portable_path(path: str | Path) -> str:
+    """Repo-relative path, or just the file name; manifests are shared, home paths are not."""
+    p = Path(path)
+    if not p.is_absolute():
+        return str(p)
+    try:
+        return str(p.resolve().relative_to(REPO_ROOT))
+    except ValueError:
+        return p.name
+
+
+def build_manifest(cfg: Config) -> dict[str, Any]:
+    config = {k: v for k, v in cfg.__dict__.items() if k != "continuation"}
+    config["pi_bin"] = portable_path(cfg.pi_bin)
+    config["pi_models_template"] = portable_path(cfg.pi_models_template)
+    return {"created": utc_now(), "harness_commit": _git_commit(), "pi_version": _pi_version(cfg.pi_bin),
+            "config": config,
+            "pi_models_template_sha256": hashlib.sha256(Path(cfg.pi_models_template).read_bytes()).hexdigest(),
+            "continuation_prompt": cfg.continuation,
+            "compaction_settings": {"enabled": False, "keepRecentTokens": cfg.keep_recent_tokens,
+                                    "trigger": "manual RPC compact"},
+            "arms": list(ARMS), "estimate": estimate(cfg, None)}
+
+
 def run(cfg: Config, out: Path, api_key: str) -> dict[str, Any]:
     if out.exists():
         raise FileExistsError(f"{out} exists; use a fresh output directory")
     out.mkdir(parents=True)
-    manifest = {"created": utc_now(), "harness_commit": _git_commit(), "pi_version": _pi_version(cfg.pi_bin),
-                "config": {k: str(v) if isinstance(v, Path) else v for k, v in cfg.__dict__.items()
-                           if k != "continuation"},
-                "continuation_prompt": cfg.continuation,
-                "compaction_settings": {"enabled": False, "keepRecentTokens": cfg.keep_recent_tokens,
-                                        "trigger": "manual RPC compact"},
-                "arms": list(ARMS), "estimate": estimate(cfg, None)}
-    (out / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    (out / "manifest.json").write_text(json.dumps(build_manifest(cfg), indent=2), encoding="utf-8")
     harness = Harness(cfg, out, api_key)
     (out / "billing").mkdir()
     with (out / "repeats.jsonl").open("x", encoding="utf-8") as log:

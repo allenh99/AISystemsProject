@@ -56,6 +56,19 @@ class UnitTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 write_models_json(Path(tmp) / "b", template, "missing", "u")
 
+    def test_manifest_has_no_local_absolute_paths(self) -> None:
+        from .phase1 import build_manifest
+        with tempfile.TemporaryDirectory() as tmp:
+            template = Path(tmp) / "private-models.json"
+            template.write_text("{}")
+            cfg = Config(MODEL, "a", "b", pi_bin=str(Path(tmp) / "bin" / "pi"), pi_models_template=template)
+            text = json.dumps(build_manifest(cfg))
+            self.assertNotIn(tmp, text)
+            self.assertNotIn(str(Path.home()), text)
+            self.assertIn("private-models.json", text)
+        default = json.dumps(build_manifest(Config(MODEL, "a", "b")))
+        self.assertIn('"routing_experiment/pi-models.example.json"', default)
+
     def test_config_rejects_same_provider(self) -> None:
         with self.assertRaises(ValueError):
             Config(MODEL, "p/a", "p/a").validate()

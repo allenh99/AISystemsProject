@@ -1,5 +1,15 @@
 __pycache__/
 *.pyc
 *.jsonl
-results/
+# Experiment outputs: raw logs, sessions, and Pi config stay local; small
+# summaries and manifests are tracked so teammates can see results.
+# See results/README.md for the layout.
+results/**
+!results/**/
+!results/README.md
+!results/**/manifest.json
+!results/**/summary.json
+!results/**/summary-reconciled.json
+!results/**/endpoint-snapshot.json
+!results/**/report.json
 .env

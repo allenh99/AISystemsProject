@@ -442,7 +442,8 @@ Run the feasibility check first and choose a pair with `ready_for_cache_study`.
 Size `--chunk-chars` and `--warm-turns` so the warm prompt is well above both
 providers' minimum cacheable prefix and below the context limit.
 
-Outputs (the directory must not exist):
+Outputs (the directory must not exist). Git tracks only `manifest.json` and the
+summaries; see [results/README.md](../results/README.md) for what is shared:
 
 | Path | Contents |
 | --- | --- |
