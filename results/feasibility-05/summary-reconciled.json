@@ -1,0 +1,51 @@
+{
+  "executed": true,
+  "reconciled_from": "billing-reconciled.jsonl",
+  "endpoints": {
+    "deepinfra/fp8/flex": {
+      "tool_round_trip": "pass",
+      "provider_identity": "pass",
+      "model_identity": "fail",
+      "endpoint_identity_note": "Generation provider_name verifies the provider, not a particular region or variant.",
+      "cache_reads": "pass",
+      "cache_note": "Positive cache reads required to demonstrate caching; missing or zero reads are inconclusive.",
+      "billing": "pass",
+      "total_cost_usd": "0.002475579",
+      "request_count": 8,
+      "compatibility": {
+        "context": "pass",
+        "output_limit": "pass",
+        "parameters": "pass",
+        "prices": "pass"
+      },
+      "error_type": null,
+      "ready_for_cache_study": false
+    },
+    "pearl-research/fp8": {
+      "tool_round_trip": "pass",
+      "provider_identity": "pass",
+      "model_identity": "fail",
+      "endpoint_identity_note": "Generation provider_name verifies the provider, not a particular region or variant.",
+      "cache_reads": "pass",
+      "cache_note": "Positive cache reads required to demonstrate caching; missing or zero reads are inconclusive.",
+      "billing": "pass",
+      "total_cost_usd": "0.001678800",
+      "request_count": 8,
+      "compatibility": {
+        "context": "pass",
+        "output_limit": "pass",
+        "parameters": "pass",
+        "prices": "pass"
+      },
+      "error_type": null,
+      "ready_for_cache_study": false
+    }
+  },
+  "ready_for_cache_study": false,
+  "observed_actual_models": [
+    "deepseek/deepseek-v4.1-flash-20261017"
+  ],
+  "same_actual_model_across_endpoints": true,
+  "requested_model": "deepseek/deepseek-v4.1-flash-1017",
+  "model_id_alias_note": "OpenRouter reported deepseek/deepseek-v4.1-flash-20261017 for both endpoint tags; exact requested-versus-reported string check remains failed."
+}

@@ -394,3 +394,168 @@ boundary routing, and preservation of metadata-only logs. The extension tests
 use fake Pi hooks and fake HTTP responses (Node 22.6+ with type stripping);
 they do not require Pi, install packages, or make network requests. Live Pi
 and OpenRouter integration still requires a smoke test on the selected versions.
+
+## Phase 1 paired continuations (`phase1.py`)
+
+This measures hypotheses H1 and H2 from the experiment plan: how much provider
+cache reuse survives compaction, and whether switching from warm provider A to
+cold provider B costs less right after compaction than before it. It drives real
+Pi through real gateways (in-process `GatewayServer`, one per Pi process, each
+with its own journal), so every request has the gateway's usual metadata and
+billing rows.
+
+Each repeat:
+
+1. **Prime.** A tiny separate Pi session is sent to A and to B so Pi's shared
+   system prompt is equally warm on both. Without this, the first request B
+   ever sees also pays for that shared prefix and inflates whichever switch arm
+   runs first. `--no-prime` disables it.
+2. **Warm.** One Pi session on a gateway pinned to A receives `--warm-turns`
+   prompts of synthetic repository data (`--chunk-chars` each). A fixed-length,
+   run-unique marker appears in **every** turn, so neither the summary nor the
+   kept recent messages can match an earlier repeat's cached prefix.
+3. **Pre checkpoint.** The session file is copied. `pre_stay_A` and
+   `pre_switch_B` each resume a copy through a fresh gateway pinned to A or B
+   and send the same continuation prompt (one request each).
+4. **Compact once on A** (manual RPC `compact`, auto-compaction off, fixed
+   `--keep-recent-tokens`). Summary requests are identified by their position
+   in the warm journal, so the Pi bridge extension is not required.
+5. **Post checkpoint.** The compacted session is copied. `post_stay_A` and
+   `post_switch_B` resume copies of the *same* summary, as in step 3.
+
+Pair order alternates between repeats. Pi never receives `OPENROUTER_API_KEY`;
+it reaches OpenRouter only through the gateway token.
+
+```sh
+# Plan and list-price upper bound (no requests):
+python3 -m routing_experiment.phase1 --model AUTHOR/MODEL \
+  --provider-a EXACT_A --provider-b EXACT_B \
+  --pricing-manifest results/feasibility-01/manifest.json
+
+# Execute (billable); needs OPENROUTER_API_KEY and Pi on PATH or --pi-bin:
+python3 -m routing_experiment.phase1 --model AUTHOR/MODEL \
+  --provider-a EXACT_A --provider-b EXACT_B --repeats 3 \
+  --execute --output-dir results/phase1-01
+```
+
+Run the feasibility check first and choose a pair with `ready_for_cache_study`.
+Size `--chunk-chars` and `--warm-turns` so the warm prompt is well above both
+providers' minimum cacheable prefix and below the context limit.
+
+Outputs (the directory must not exist). Git tracks only `manifest.json` and the
+summaries; see [results/README.md](../results/README.md) for what is shared:
+
+| Path | Contents |
+| --- | --- |
+| `manifest.json` | Pi version, harness commit, configuration, compaction settings, continuation prompt |
+| `journals/<run_id>.jsonl` | Gateway journals: primes, warm + compaction, and one per arm (metadata only) |
+| `sessions/` | Pi session checkpoints and per-arm copies (synthetic data only), for audit |
+| `repeats.jsonl` | Per-repeat record: marker, order, run IDs, compaction token estimates |
+| `billing/auto-01.jsonl` | Automatic read-only lookups for charges still pending after the run |
+| `summary.json` | Per-arm usage, cost, provider; switch penalties; H1 fields; problems |
+
+Per repeat, `switch_penalty.pre` and `.post` are `switch - stay` for cost,
+uncached input tokens, and cached tokens. `post_minus_pre_cost_usd < 0` supports
+H2. The dollar penalty mixes the cache effect with any A/B price difference;
+the uncached-token penalty does not. `h1` reports the first post-compaction
+cached fraction on A and absolute cached tokens before vs after. Unknown cache
+counts or charges stay `null`, and a missing charge makes totals `null`.
+`problems` lists arms with no single completed request, failed status, or an
+unresolved actual provider.
+
+If charges are still pending, run `reconcile.py` later with
+`--journals results/phase1-01/journals/*.jsonl --output results/phase1-01/billing/manual-01.jsonl`,
+then `python3 -m routing_experiment.phase1 --summarize results/phase1-01`,
+which writes `summary-reconciled.json` and makes no requests.
+
+For plotting, `python3 -m routing_experiment.export_csv results/phase1-01` writes
+`phase1_arms.csv` and `phase1_penalties.csv`; it also exports a compaction-matrix
+`report.json`. See [results/README.md](../results/README.md#plotting).
+
+Known limits:
+
+- Pi runs with `--no-tools`, so each prompt is exactly one request and the shared
+  prefix is only Pi's system prompt (about 600 tokens), which may be below a
+  provider's minimum cacheable length. Coding-task prefixes with tool schemas are
+  Phase 2's job.
+- No serialized-prompt longest-common-prefix bound is computed; the gateway
+  deliberately does not log prompts.
+- The offline end-to-end test uses a fake OpenRouter whose prefix cache is
+  message-granular. It checks the harness and the expected pattern, not real
+  provider behavior.
+
+## Compaction strategy x model matrix (`compaction_matrix.py`)
+
+This answers: *for two arbitrary models, which Pi compaction strategy preserves
+the most task state, and at what cost?* For each CompactBench v0.3 case and each
+strategy, one Pi RPC session runs on the **compactor model** (A). Each cycle's
+turns are pasted as quoted data (in ~1.5k-token prompts, so Pi has message
+boundaries to cut at), and Pi's `compact` command runs with the strategy's
+extension and settings. The persisted session file is then **copied**. Each
+**reader model** (A, B, ...) opens its own copy in a separate Pi process and
+answers that cycle's probes. Readers therefore see byte-identical compacted
+state, and the main session never sees the probes. Questions and scores come
+from CompactBench's own `render_question`/`score_probe`.
+
+### Strategies
+
+Pi has two native control surfaces: settings (`compaction.keepRecentTokens`,
+`reserveTokens`, `modelOverrides`, `enabled`) with `/compact [instructions]`,
+and the `session_before_compact` extension hook, which can replace or cancel
+any compaction. The strategies below cover both. Every extension **cancels**
+compaction on failure instead of silently falling back to Pi's default, which
+would mislabel results.
+
+| Name | Mechanism | Summary LLM call |
+| --- | --- | --- |
+| `pi-default` | Built-in structured summary (Goal/Progress/Decisions/...), `keepRecentTokens=0` | compactor model, 2 calls/cycle (history + split-turn prefix) |
+| `pi-default-keep2k` | Built-in summary + last ~2k tokens verbatim | compactor model |
+| `pi-focused` | Built-in + `compact` `customInstructions` that preserve exact values and statuses | compactor model |
+| `cross-model` | `pi_strategies/cross-model.ts`: Pi's own exported `compact()` (identical prompts) on `--summary-model` | **summary model** |
+| `full-replace` | `pi_strategies/full-replace.ts`: Pi's custom-compaction example, one free-form summary | compactor model |
+| `ledger` | `pi_strategies/ledger.ts`: typed state ledger with explicit CURRENT/SUPERSEDED/REJECTED statuses, updated in place | compactor model |
+| `extractive` | `pi_strategies/extractive.ts`: port of CompactBench's regex extractive baseline | none |
+| `truncate` | `pi_strategies/truncate.ts`: drop history, keep last ~2k tokens | none (floor) |
+
+Not used: branch summarization (`/tree` navigation, not context compaction) and
+overflow recovery (the same summarizer, triggered by a provider error).
+
+### Run
+
+`compaction_matrix.py` needs the optional `compactbench==0.3.0` package for
+case parsing and scoring. Install it in a virtualenv, not the system Python:
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install compactbench==0.3.0
+npm install -g @earendil-works/pi-coding-agent   # Pi CLI, 1.6.0 tested
+# Dry run with an itemized estimate (no requests):
+.venv/bin/python -m routing_experiment.compaction_matrix \
+  --compactor-model openrouter/anthropic/claude-sonnet-5.5 \
+  --reader-models openrouter/anthropic/claude-sonnet-5.5 openrouter/openai/gpt-6.1-sol \
+  --summary-model openrouter/anthropic/claude-haiku-5.5 \
+  --price-snapshot routing_experiment/price_snapshots/openrouter_2026-11-20.json
+# Cheap pilot first, then add --execute --output results/matrix.json
+```
+
+Model IDs are `provider/modelId` as Pi names them (`pi --list-models`).
+OpenRouter IDs keep their own slash: `openrouter/anthropic/claude-haiku-5.5`.
+
+### Offline end-to-end test
+
+`mock_llm_server.py` is a stdlib OpenAI-compatible fake. With a real Pi binary,
+the test drives actual Pi compaction for all 8 strategies against it. It makes
+no network or billable calls and checks that each strategy called the intended
+summarizer and that both readers scored:
+
+```sh
+PI_BIN_FOR_TESTS=$(which pi) .venv/bin/python -m unittest routing_experiment.test_compaction_matrix -v
+```
+
+### Known limits
+
+- The reader is a Pi session holding summary plus kept messages, not
+  CompactBench's bare-artifact reader. Scores are not leaderboard-comparable.
+- Mock answers only check the plumbing. Real recall numbers require `--execute`.
+- Costs come from Pi's usage estimates. Reconcile them with OpenRouter generation metadata.
+- The estimator assumes list prices with no cache discount. Offline, it matched
+  measured call counts exactly and overstated input tokens by about 30%.

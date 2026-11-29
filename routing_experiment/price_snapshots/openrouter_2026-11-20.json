@@ -1,0 +1,87 @@
+{
+ "source": "https://openrouter.ai/api/v1/models",
+ "fetched": "2026-11-20",
+ "note": "trimmed to models used in README estimates; USD per token",
+ "data": [
+  {
+   "id": "google/gemini-4-hydrogen",
+   "pricing": {
+    "prompt": "0.0000015",
+    "completion": "0.0000075",
+    "input_cache_read": "0.000000075",
+    "input_cache_write": "0.0000000833333333333333"
+   },
+   "context_length": 1048576
+  },
+  {
+   "id": "anthropic/claude-haiku-5.5",
+   "pricing": {
+    "prompt": "0.0000001",
+    "completion": "0.0000005",
+    "input_cache_read": "0.00000001",
+    "input_cache_write": "0.000000125"
+   },
+   "context_length": 1000000
+  },
+  {
+   "id": "openai/gpt-6.1-sol",
+   "pricing": {
+    "prompt": "0.000002",
+    "completion": "0.00001",
+    "input_cache_read": "0.0000001",
+    "input_cache_write": "0.0000025"
+   },
+   "context_length": 1050000
+  },
+  {
+   "id": "anthropic/claude-sonnet-5.5",
+   "pricing": {
+    "prompt": "0.000002",
+    "completion": "0.00001",
+    "input_cache_read": "0.0000001",
+    "input_cache_write": "0.0000025"
+   },
+   "context_length": 1000000
+  },
+  {
+   "id": "openai/gpt-6-luna",
+   "pricing": {
+    "prompt": "0.0000001",
+    "completion": "0.0000005",
+    "input_cache_read": "0.00000001",
+    "input_cache_write": "0.000000125"
+   },
+   "context_length": 1050000
+  },
+  {
+   "id": "anthropic/claude-opus-5.5",
+   "pricing": {
+    "prompt": "0.000004",
+    "completion": "0.00002",
+    "input_cache_read": "0.0000002",
+    "input_cache_write": "0.000005"
+   },
+   "context_length": 1000000
+  },
+  {
+   "id": "qwen/qwen3.8-omni-flash",
+   "pricing": {
+    "prompt": "0.00000015",
+    "completion": "0.00000047",
+    "input_cache_read": "0.000000016",
+    "input_cache_write": null
+   },
+   "context_length": 1000000
+  },
+  {
+   "id": "deepseek/deepseek-v4.1-flash",
+   "pricing": {
+    "prompt": "0.0000003",
+    "completion": "0.0000012",
+    "input_cache_read": "0.000000006",
+    "input_cache_write": null
+   },
+   "context_length": 1048576
+  }
+ ]
+}
