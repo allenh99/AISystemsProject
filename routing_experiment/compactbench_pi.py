@@ -117,12 +117,14 @@ def _total_cost(usage: Mapping[str, Any] | None) -> Decimal | None:
 class PiRpc:
     """Small blocking RPC client with a bounded reader and command correlation."""
 
-    def __init__(self, command: list[str], cwd: Path, timeout_s: float) -> None:
+    def __init__(
+        self, command: list[str], cwd: Path, timeout_s: float, env: Mapping[str, str] | None = None
+    ) -> None:
         self.timeout_s = timeout_s
         self.records: queue.Queue[dict[str, Any] | BaseException | None] = queue.Queue()
         self.process = subprocess.Popen(
             command, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, bufsize=0,
+            stderr=subprocess.PIPE, bufsize=0, env=dict(env) if env is not None else None,
         )
         self._stderr_chunks: list[bytes] = []
         threading.Thread(target=self._read_stdout, daemon=True).start()
@@ -234,8 +236,11 @@ def run_case(case: BenchCase, pi_bin: str, provider: str, model: str, keep_recen
         (settings_dir / "settings.json").write_text(json.dumps({
             "compaction": {"enabled": False, "keepRecentTokens": keep_recent}
         }), encoding="utf-8")
+        # --approve: RPC mode cannot show Pi's project-trust prompt, so without it
+        # Pi silently ignores .pi/settings.json (keepRecentTokens=0 above) and the
+        # tiny starter sessions fail with "Nothing to compact (session too small)".
         command = [
-            pi_bin, "--mode", "rpc", "--no-session", "--no-tools", "--no-mcp",
+            pi_bin, "--mode", "rpc", "--no-session", "--approve", "--no-tools", "--no-mcp",
             "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files",
             "--provider", provider, "--model", model,
         ]

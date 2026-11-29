@@ -1,0 +1,50 @@
+{
+  "created": "2026-11-29T21:59:23.734408+00:00",
+  "harness_commit": "ea29635d8632fe6856a001ee8ff55005a7fab1fb",
+  "pi_version": "1.6.0",
+  "config": {
+    "model": "deepseek/deepseek-v4.1-flash-1017",
+    "provider_a": "deepinfra/fp8/flex",
+    "provider_b": "pearl-research/fp8",
+    "repeats": 3,
+    "warm_turns": 4,
+    "chunk_chars": 24000,
+    "keep_recent_tokens": 2000,
+    "prime": true,
+    "pi_provider": "openrouter",
+    "pi_bin": "pi",
+    "pi_models_template": "routing_experiment/pi-models.example.json",
+    "timeout_s": 300,
+    "billing_wait_s": 10,
+    "openrouter_base_url": "https://openrouter.ai/api/v1"
+  },
+  "pi_models_template_sha256": "d0fdd0ed43b18f504a06387005d5aa116ea6f631ef18cd4db3b6e9b0e7f491d5",
+  "continuation_prompt": "Continue the task. In one short sentence, state the value assigned to LIMIT_00042 in the repository data above. Do not use tools.",
+  "compaction_settings": {
+    "enabled": false,
+    "keepRecentTokens": 2000,
+    "trigger": "manual RPC compact"
+  },
+  "arms": [
+    "pre_stay_A",
+    "pre_switch_B",
+    "post_stay_A",
+    "post_switch_B"
+  ],
+  "estimate": {
+    "per_repeat": {
+      "requests": 12,
+      "input_tokens": 171040,
+      "output_tokens": 2200
+    },
+    "repeats": 3,
+    "requests": 36,
+    "input_tokens": 513120,
+    "list_price_upper_bound_usd": null,
+    "assumptions": "chars/4 tokens, no cache discount, built-in compaction makes up to 2 summary calls"
+  },
+  "runtime_source_sha256": "a858b57d42eae196cf1cd3d42bf79f00508ad2860a33d2f4d0d733051c91490f",
+  "runtime_source_has_uncommitted_changes": true,
+  "feasibility_report": "results/feasibility-05/summary-reconciled.json",
+  "feasibility_manifest_sha256": "d67bde0126ac3713be24f9fca1a7cd8c20665f35e7c68007f490ce9f3c490295"
+}

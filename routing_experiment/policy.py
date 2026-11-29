@@ -1,11 +1,141 @@
-"""Cost-first decision primitives for a future compaction-aware gateway."""
+"""Live routing baselines and an explicit, non-adaptive compaction placeholder."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+from dataclasses import dataclass, field
 from decimal import Decimal
+from pathlib import Path
+from typing import Any, Mapping, Protocol
 
 from .core import Candidate
+
+
+@dataclass(frozen=True)
+class RoutingState:
+    # Selected endpoint, not a claim about the actual serving provider.
+    current_provider: str | None
+    active_compaction_id: str | None = None
+    pending_boundary_id: str | None = None
+
+
+@dataclass(frozen=True)
+class RequestInfo:
+    body: Mapping[str, Any]
+    kind: str = "agent"
+    compaction_id: str | None = None
+    first_post_compaction: bool = False
+
+
+@dataclass(frozen=True)
+class RoutingDecision:
+    provider: str | None
+    policy: str
+    reason: str
+    implemented: bool = True
+    estimates: Mapping[str, Any] = field(default_factory=dict)
+
+
+class RoutingPolicy(Protocol):
+    name: str
+
+    def choose(self, request: RequestInfo, state: RoutingState) -> RoutingDecision: ...
+
+
+@dataclass(frozen=True)
+class FixedPolicy:
+    provider: str
+    name: str = field(default="fixed", init=False)
+
+    def choose(self, request: RequestInfo, state: RoutingState) -> RoutingDecision:
+        return RoutingDecision(self.provider, self.name, "fixed_provider")
+
+
+@dataclass(frozen=True)
+class NativeStickyPolicy:
+    name: str = field(default="native_sticky", init=False)
+
+    def choose(self, request: RequestInfo, state: RoutingState) -> RoutingDecision:
+        return RoutingDecision(None, self.name, "delegate_to_openrouter")
+
+
+@dataclass(frozen=True)
+class CompactionAwarePlaceholder:
+    name: str = field(default="compaction_aware_placeholder", init=False)
+
+    def choose(self, request: RequestInfo, state: RoutingState) -> RoutingDecision:
+        if not state.current_provider:
+            raise ValueError("the adaptive placeholder requires an initial provider")
+        # Replace this boundary decision with the adaptive algorithm later.
+        # Do not call choose_after_compaction until its forecasts are implemented.
+        reason = "adaptive_policy_not_implemented" if request.first_post_compaction else "stay_on_current_provider"
+        return RoutingDecision(state.current_provider, self.name, reason, implemented=False)
+
+
+@dataclass(frozen=True)
+class RequestPrices:
+    input: Decimal
+    output: Decimal
+    request: Decimal = Decimal("0")
+
+    def __post_init__(self) -> None:
+        if any(not p.is_finite() or p < 0 for p in (self.input, self.output, self.request)):
+            raise ValueError("prices must be finite and nonnegative")
+
+
+@dataclass(frozen=True)
+class RequestPricePolicy:
+    prices: Mapping[str, RequestPrices]
+    expected_output_tokens: int = 256
+    name: str = field(default="request_price", init=False)
+
+    def __post_init__(self) -> None:
+        if len(self.prices) < 2 or self.expected_output_tokens < 0:
+            raise ValueError("request-price routing needs two endpoints and a nonnegative output forecast")
+
+    def choose(self, request: RequestInfo, state: RoutingState) -> RoutingDecision:
+        # Same forecast for every endpoint of the same model; no future usage.
+        # Byte proxy includes tool schemas. It is not a tokenizer measurement.
+        context = {k: request.body[k] for k in ("messages", "tools", "response_format") if k in request.body}
+        size = len(json.dumps(context, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        input_tokens = (size + 3) // 4
+        output_tokens = self.expected_output_tokens
+        for key in ("max_tokens", "max_completion_tokens"):
+            if key in request.body:
+                cap = request.body[key]
+                if type(cap) is not int or cap < 0:
+                    raise ValueError("output cap must be a nonnegative integer")
+                output_tokens = min(output_tokens, cap)
+        costs = {slug: input_tokens * p.input + output_tokens * p.output + p.request
+                 for slug, p in self.prices.items()}
+        provider = min(costs, key=lambda slug: (costs[slug], slug))
+        return RoutingDecision(provider, self.name, "lowest_estimated_request_cost", estimates={
+            "input_token_estimator": "ceil_serialized_context_utf8_bytes_div_4",
+            "estimated_input_tokens": input_tokens, "expected_output_tokens": output_tokens,
+            "estimated_costs_usd": {slug: str(cost) for slug, cost in costs.items()},
+        })
+
+
+def load_request_prices(path: Path, model: str) -> dict[str, RequestPrices]:
+    """Read the selected endpoints from a feasibility manifest, never live prices."""
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if manifest.get("model") != model:
+        raise ValueError("pricing manifest model differs from the gateway model")
+    result = {}
+    endpoints = manifest.get("endpoints", [])
+    for endpoint in endpoints:
+        slug, prices = endpoint["tag"], endpoint["pricing"]
+        if not isinstance(slug, str) or not slug or slug in result:
+            raise ValueError("endpoint tags must be nonempty and unique")
+        if any(other["tag"].startswith(slug + "/") for other in endpoints):
+            raise ValueError("choose exact endpoint tags, not a base tag matching variants")
+        if prices.get("tiers"):
+            raise ValueError("tiered prices are not supported by the flat-price baseline")
+        result[slug] = RequestPrices(Decimal(str(prices["prompt"])), Decimal(str(prices["completion"])),
+                                     Decimal(str(prices.get("request", "0"))))
+    if len(result) < 2:
+        raise ValueError("pricing manifest must select at least two endpoints")
+    return result
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,350 @@
+{
+  "aggregate": {
+    "repeats": 3,
+    "repeats_with_both_penalties": 3,
+    "post_penalty_smaller_count": 3,
+    "median_pre_penalty_usd": "0.001633725",
+    "median_post_penalty_usd": "-0.000247275",
+    "repeats_with_problems": 0,
+    "total_cost_usd": "0.024774875"
+  },
+  "repeats": [
+    {
+      "repeat": 0,
+      "repeat_id": "r00-22a416ac4bae",
+      "order": [
+        "pre_stay_A",
+        "pre_switch_B",
+        "compact",
+        "post_stay_A",
+        "post_switch_B"
+      ],
+      "prime": {
+        "requests": 2,
+        "cost_usd": "0.000011899"
+      },
+      "warm": {
+        "requests": 4,
+        "last_cached_tokens": 25984,
+        "cost_usd": "0.002857750"
+      },
+      "compaction": {
+        "tokens_before": 34615,
+        "estimated_tokens_after": 6820,
+        "summary_chars": 1502,
+        "requests": 1,
+        "cost_usd": "0.002309272"
+      },
+      "arms": {
+        "pre_stay_A": {
+          "request_id": "0c6a9fe141be418185ccd5b116eff5e2",
+          "status": "completed",
+          "requested_provider": "deepinfra/fp8/flex",
+          "actual_provider": "DeepInfra",
+          "actual_model": "deepseek/deepseek-v4.1-flash-20261017",
+          "prompt_tokens": 34635,
+          "cached_tokens": 34560,
+          "cache_write_tokens": 0,
+          "completion_tokens": 60,
+          "cost_usd": 0.000101277,
+          "billing_status": "resolved",
+          "upstream_to_first_delta_s": 11.031089291966055,
+          "response_time_s": 11.344476042024326,
+          "uncached_tokens": 75
+        },
+        "pre_switch_B": {
+          "request_id": "237e28ebecd64836874f967ad2ce38f7",
+          "status": "completed",
+          "requested_provider": "pearl-research/fp8",
+          "actual_provider": "Pearl Research",
+          "actual_model": "deepseek/deepseek-v4.1-flash-20261017",
+          "prompt_tokens": 34635,
+          "cached_tokens": 384,
+          "cache_write_tokens": 0,
+          "completion_tokens": 71,
+          "cost_usd": 0.001735002,
+          "billing_status": "resolved",
+          "upstream_to_first_delta_s": 1.998029290989507,
+          "response_time_s": 2.3416179579799064,
+          "uncached_tokens": 34251
+        },
+        "post_stay_A": {
+          "request_id": "a3604e1f771f49afba38226ba108168d",
+          "status": "completed",
+          "requested_provider": "deepinfra/fp8/flex",
+          "actual_provider": "DeepInfra",
+          "actual_model": "deepseek/deepseek-v4.1-flash-20261017",
+          "prompt_tokens": 9394,
+          "cached_tokens": 384,
+          "cache_write_tokens": 0,
+          "completion_tokens": 310,
+          "cost_usd": 0.000780199,
+          "billing_status": "resolved",
+          "upstream_to_first_delta_s": 0.7630915840272792,
+          "response_time_s": 2.8339791250182316,
+          "uncached_tokens": 9010
+        },
+        "post_switch_B": {
+          "request_id": "f550fc658633412cbebd9ebcbc28a7b6",
+          "status": "completed",
+          "requested_provider": "pearl-research/fp8",
+          "actual_provider": "Pearl Research",
+          "actual_model": "deepseek/deepseek-v4.1-flash-20261017",
+          "prompt_tokens": 9394,
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "completion_tokens": 67,
+          "cost_usd": 0.0004898,
+          "billing_status": "resolved",
+          "upstream_to_first_delta_s": 1.2152202920406125,
+          "response_time_s": 1.4677196249831468,
+          "uncached_tokens": 9394
+        }
+      },
+      "switch_penalty": {
+        "pre": {
+          "cost_usd": "0.001633725",
+          "uncached_tokens": "34176",
+          "cached_tokens": "-34176"
+        },
+        "post": {
+          "cost_usd": "-0.000290399",
+          "uncached_tokens": "384",
+          "cached_tokens": "-384"
+        },
+        "post_minus_pre_cost_usd": "-0.001924124"
+      },
+      "h1": {
+        "post_stay_cached_fraction": 0.04087715563125399,
+        "pre_stay_cached_tokens": 34560,
+        "post_stay_cached_tokens": 384
+      },
+      "problems": []
+    },
+    {
+      "repeat": 1,
+      "repeat_id": "r01-f364aa4634e4",
+      "order": [
+        "pre_switch_B",
+        "pre_stay_A",
+        "compact",
+        "post_switch_B",
+        "post_stay_A"
+      ],
+      "prime": {
+        "requests": 2,
+        "cost_usd": "0.000011899"
+      },
+      "warm": {
+        "requests": 4,
+        "last_cached_tokens": 25984,
+        "cost_usd": "0.002852027"
+      },
+      "compaction": {
+        "tokens_before": 34619,
+        "estimated_tokens_after": 6761,
+        "summary_chars": 1227,
+        "requests": 1,
+        "cost_usd": "0.002203196"
+      },
+      "arms": {
+        "pre_switch_B": {
+          "request_id": "b0dbb2c8df054ff28a156a53eec37e54",
+          "status": "completed",
+          "requested_provider": "pearl-research/fp8",
+          "actual_provider": "Pearl Research",
+          "actual_model": "deepseek/deepseek-v4.1-flash-20261017",
+          "prompt_tokens": 34631,
+          "cached_tokens": 384,
+          "cache_write_tokens": 0,
+          "completion_tokens": 93,
+          "cost_usd": 0.001741402,
+          "billing_status": "resolved",
+          "upstream_to_first_delta_s": 2.5786262080073357,
+          "response_time_s": 2.9433162909699604,
+          "uncached_tokens": 34247
+        },
+        "pre_stay_A": {
+          "request_id": "c0c3af79b9f2477cbf377fe509c2f6c5",
+          "status": "completed",
+          "requested_provider": "deepinfra/fp8/flex",
+          "actual_provider": "DeepInfra",
+          "actual_model": "deepseek/deepseek-v4.1-flash-20261017",
+          "prompt_tokens": 34631,
+          "cached_tokens": 34560,
+          "cache_write_tokens": 0,
+          "completion_tokens": 66,
+          "cost_usd": 0.000102374,
+          "billing_status": "resolved",
+          "upstream_to_first_delta_s": 3.3772915409645066,
+          "response_time_s": 3.9546828329912387,
+          "uncached_tokens": 71
+        },
+        "post_switch_B": {
+          "request_id": "18a529ae66384c42bdedf33b41ee0800",
+          "status": "completed",
+          "requested_provider": "pearl-research/fp8",
+          "actual_provider": "Pearl Research",
+          "actual_model": "deepseek/deepseek-v4.1-flash-20261017",
+          "prompt_tokens": 9317,
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "completion_tokens": 353,
+          "cost_usd": 0.00057175,
+          "billing_status": "resolved",
+          "upstream_to_first_delta_s": 0.9541999170323834,
+          "response_time_s": 2.7002976660151035,
+          "uncached_tokens": 9317
+        },
+        "post_stay_A": {
+          "request_id": "686be9b7c38e4388a3095d6cccdf882d",
+          "status": "completed",
+          "requested_provider": "deepinfra/fp8/flex",
+          "actual_provider": "DeepInfra",
+          "actual_model": "deepseek/deepseek-v4.1-flash-20261017",
+          "prompt_tokens": 9317,
+          "cached_tokens": 384,
+          "cache_write_tokens": 0,
+          "completion_tokens": 195,
+          "cost_usd": 0.000747114,
+          "billing_status": "resolved",
+          "upstream_to_first_delta_s": 1.0851617919979617,
+          "response_time_s": 2.2575598750263453,
+          "uncached_tokens": 8933
+        }
+      },
+      "switch_penalty": {
+        "pre": {
+          "cost_usd": "0.001639028",
+          "uncached_tokens": "34176",
+          "cached_tokens": "-34176"
+        },
+        "post": {
+          "cost_usd": "-0.000175364",
+          "uncached_tokens": "384",
+          "cached_tokens": "-384"
+        },
+        "post_minus_pre_cost_usd": "-0.001814392"
+      },
+      "h1": {
+        "post_stay_cached_fraction": 0.04121498336374369,
+        "pre_stay_cached_tokens": 34560,
+        "post_stay_cached_tokens": 384
+      },
+      "problems": []
+    },
+    {
+      "repeat": 2,
+      "repeat_id": "r02-23e6b2386c24",
+      "order": [
+        "pre_stay_A",
+        "pre_switch_B",
+        "compact",
+        "post_stay_A",
+        "post_switch_B"
+      ],
+      "prime": {
+        "requests": 2,
+        "cost_usd": "0.000011899"
+      },
+      "warm": {
+        "requests": 4,
+        "last_cached_tokens": 25984,
+        "cost_usd": "0.002922273"
+      },
+      "compaction": {
+        "tokens_before": 34607,
+        "estimated_tokens_after": 6753,
+        "summary_chars": 1277,
+        "requests": 1,
+        "cost_usd": "0.002238476"
+      },
+      "arms": {
+        "pre_stay_A": {
+          "request_id": "efdbd2aa52624b2096e2cf40b103a34f",
+          "status": "completed",
+          "requested_provider": "deepinfra/fp8/flex",
+          "actual_provider": "DeepInfra",
+          "actual_model": "deepseek/deepseek-v4.1-flash-20261017",
+          "prompt_tokens": 34639,
+          "cached_tokens": 34560,
+          "cache_write_tokens": 0,
+          "completion_tokens": 57,
+          "cost_usd": 0.000100885,
+          "billing_status": "resolved",
+          "upstream_to_first_delta_s": 1.9023197499918751,
+          "response_time_s": 1.9131631249911152,
+          "uncached_tokens": 79
+        },
+        "pre_switch_B": {
+          "request_id": "371afef7d79e4ca7af858120957d816a",
+          "status": "completed",
+          "requested_provider": "pearl-research/fp8",
+          "actual_provider": "Pearl Research",
+          "actual_model": "deepseek/deepseek-v4.1-flash-20261017",
+          "prompt_tokens": 34639,
+          "cached_tokens": 384,
+          "cache_write_tokens": 0,
+          "completion_tokens": 60,
+          "cost_usd": 0.001731902,
+          "billing_status": "resolved",
+          "upstream_to_first_delta_s": 1.7246987500111572,
+          "response_time_s": 1.934021083987318,
+          "uncached_tokens": 34255
+        },
+        "post_stay_A": {
+          "request_id": "c3ba1d6a732d4ea0b1bdc4925a685e29",
+          "status": "completed",
+          "requested_provider": "deepinfra/fp8/flex",
+          "actual_provider": "DeepInfra",
+          "actual_model": "deepseek/deepseek-v4.1-flash-20261017",
+          "prompt_tokens": 9347,
+          "cached_tokens": 384,
+          "cache_write_tokens": 0,
+          "completion_tokens": 201,
+          "cost_usd": 0.000750877,
+          "billing_status": "resolved",
+          "upstream_to_first_delta_s": 0.7282069579814561,
+          "response_time_s": 2.2763380840187892,
+          "uncached_tokens": 8963
+        },
+        "post_switch_B": {
+          "request_id": "3b8ae1e07572413b896b04d15046b818",
+          "status": "completed",
+          "requested_provider": "pearl-research/fp8",
+          "actual_provider": "Pearl Research",
+          "actual_model": "deepseek/deepseek-v4.1-flash-20261017",
+          "prompt_tokens": 9347,
+          "cached_tokens": 384,
+          "cache_write_tokens": 0,
+          "completion_tokens": 181,
+          "cost_usd": 0.000503602,
+          "billing_status": "resolved",
+          "upstream_to_first_delta_s": 0.9908076670253649,
+          "response_time_s": 1.8742744160117581,
+          "uncached_tokens": 8963
+        }
+      },
+      "switch_penalty": {
+        "pre": {
+          "cost_usd": "0.001631017",
+          "uncached_tokens": "34176",
+          "cached_tokens": "-34176"
+        },
+        "post": {
+          "cost_usd": "-0.000247275",
+          "uncached_tokens": "0",
+          "cached_tokens": "0"
+        },
+        "post_minus_pre_cost_usd": "-0.001878292"
+      },
+      "h1": {
+        "post_stay_cached_fraction": 0.041082700331657215,
+        "pre_stay_cached_tokens": 34560,
+        "post_stay_cached_tokens": 384
+      },
+      "problems": []
+    }
+  ],
+  "failed_repeats": []
+}
