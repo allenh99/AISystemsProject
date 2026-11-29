@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Any, Iterator, Mapping, Sequence
 from uuid import uuid4
 
-from .compactbench_pi import PiRpc
+from .compactbench_pi import PiRpc, _assistant_result
 from .compaction_matrix import ModelRef, pi_command, write_settings
 from .gateway import GatewayServer
 from .openrouter import OpenRouterClient
@@ -155,6 +155,7 @@ class Gateway:
 class Harness:
     def __init__(self, cfg: Config, out: Path, api_key: str) -> None:
         cfg.validate()
+        out = out.resolve()
         self.cfg, self.out, self.api_key = cfg, out, api_key
         self.token = secrets.token_urlsafe(24)
         self.journals = out / "journals"
@@ -168,6 +169,10 @@ class Harness:
         # Pi must reach OpenRouter only through the gateway; never hand it the real key.
         env = {k: v for k, v in os.environ.items() if k not in ("OPENROUTER_API_KEY", "PI_COMPACTOR_MODEL")}
         env.update(PI_CODING_AGENT_DIR=str(agent_dir), ROUTING_GATEWAY_TOKEN=self.token)
+        if self.cfg.pi_provider == "openrouter":
+            # Pi checks the built-in provider's key before applying models.json.
+            # The gateway token satisfies that check without exposing the real key.
+            env["OPENROUTER_API_KEY"] = self.token
         return env
 
     def pi(self, gateway: Gateway, name: str, session_args: Sequence[str]) -> PiRpc:
@@ -187,7 +192,8 @@ class Harness:
         gateway = self.gateway(provider, run_id)
         try:
             with self.pi(gateway, run_id, ["--session", str(copy)]) as pi:
-                pi.command("prompt", message=self.cfg.continuation)
+                _, events = pi.command("prompt", message=self.cfg.continuation)
+                _assistant_result(events)
         finally:
             gateway.close()
         return {"arm": arm, "run_id": run_id, "requested_provider": provider}
@@ -205,7 +211,8 @@ class Harness:
         try:
             with self.pi(gateway, warm_id, ["--session-dir", str(self.work / "sessions" / repeat_id)]) as pi:
                 for turn in range(cfg.warm_turns):
-                    pi.command("prompt", message=warm_prompt(marker, turn, cfg.chunk_chars))
+                    _, events = pi.command("prompt", message=warm_prompt(marker, turn, cfg.chunk_chars))
+                    _assistant_result(events)
                 pre = self._snapshot(pi, f"{repeat_id}-pre")
                 for step in order:
                     if step == "compact":
@@ -233,7 +240,8 @@ class Harness:
         gateway = self.gateway(provider, run_id)
         try:
             with self.pi(gateway, run_id, ["--session-dir", str(self.work / "sessions" / run_id)]) as pi:
-                pi.command("prompt", message=PRIME_PROMPT)
+                _, events = pi.command("prompt", message=PRIME_PROMPT)
+                _assistant_result(events)
         finally:
             gateway.close()
         return run_id

@@ -17,9 +17,10 @@ import unittest
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from .phase1 import (ARMS, MARKER_CHARS, Config, aggregate, arm_order, estimate, new_marker,
+from .phase1 import (ARMS, MARKER_CHARS, Config, Harness, aggregate, arm_order, estimate, new_marker,
                      summarize_repeat, warm_prompt, write_models_json)
 from .policy import RequestPrices
 
@@ -55,6 +56,22 @@ class UnitTests(unittest.TestCase):
             self.assertEqual(written["providers"]["openrouter"]["baseUrl"], "http://127.0.0.1:9/v1")
             with self.assertRaises(ValueError):
                 write_models_json(Path(tmp) / "b", template, "missing", "u")
+
+    def test_pi_receives_only_gateway_token_for_openrouter(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"OPENROUTER_API_KEY": "real-secret"}):
+            harness = Harness(Config(MODEL, "a", "b"), Path(tmp) / "out", "real-secret")
+            env = harness.pi_env(Path(tmp) / "agent")
+            self.assertEqual(env["OPENROUTER_API_KEY"], harness.token)
+            self.assertEqual(env["ROUTING_GATEWAY_TOKEN"], harness.token)
+            self.assertNotEqual(env["OPENROUTER_API_KEY"], "real-secret")
+
+    def test_relative_output_paths_are_absolute_for_pi(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            relative = Path(os.path.relpath(Path(tmp) / "out", Path.cwd()))
+            harness = Harness(Config(MODEL, "a", "b"), relative, "fake-key")
+            self.assertTrue(harness.work.is_absolute())
+            self.assertTrue(Path(harness.pi_env(harness.work / "agents" / "test")["PI_CODING_AGENT_DIR"])
+                            .is_relative_to(Path(tmp).resolve()))
 
     def test_manifest_has_no_local_absolute_paths(self) -> None:
         from .phase1 import build_manifest
