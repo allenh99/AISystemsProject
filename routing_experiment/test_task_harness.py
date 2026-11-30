@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from .calibration import DEFAULT_TASK, attempt_metrics, planning_estimate, validate_feasibility
-from .policy import FixedPolicy, RequestInfo, RoutingState
+from .policy import FixedPolicy, RecentLatencyPolicy, RequestInfo, RoutingState
 from .task_harness import (RequestLimitPolicy, TaskRunConfig, TaskSpec, check_task,
                            pi_environment, summarize_attempt, verify_task_starts_failing,
                            write_pi_config)
@@ -62,6 +62,13 @@ class TaskHarnessTests(unittest.TestCase):
             limited.choose(info, state)
         self.assertTrue(limited.reached)
         self.assertEqual(limited.accepted, 2)
+
+    def test_request_limit_forwards_observations_to_learning_policies(self) -> None:
+        latency = RecentLatencyPolicy(("p/a", "p/b"))
+        limited = RequestLimitPolicy(latency, 5)
+        limited.observe("p/a", {"status": "completed", "dispatch_s": 0.0, "first_delta_s": 0.4})
+        self.assertEqual(list(latency.samples["p/a"]), [0.4])
+        RequestLimitPolicy(FixedPolicy("p/a"), 1).observe("p/a", {})  # no-op without observe()
 
     def test_summary_joins_delayed_billing_and_counts_compaction(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import json
+import math
+import statistics
+import threading
+from collections import deque
 from dataclasses import dataclass, field
 from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
-from typing import Any, Mapping, Protocol
+from typing import Any, Mapping, Protocol, Sequence
 
 from .core import Candidate
 
@@ -36,12 +40,17 @@ class RoutingDecision:
     reason: str
     implemented: bool = True
     estimates: Mapping[str, Any] = field(default_factory=dict)
+    # Used only when provider is None: OpenRouter routes within these endpoints.
+    allowed_providers: tuple[str, ...] = ()
 
 
 class RoutingPolicy(Protocol):
     name: str
 
     def choose(self, request: RequestInfo, state: RoutingState) -> RoutingDecision: ...
+
+    # Optional: policies that learn from completed requests also define
+    # observe(provider, outcome); the gateway calls it after each request.
 
 
 @dataclass(frozen=True)
@@ -55,10 +64,89 @@ class FixedPolicy:
 
 @dataclass(frozen=True)
 class NativeStickyPolicy:
+    """Delegate to OpenRouter's own routing and sticky sessions.
+
+    With allowed_providers, OpenRouter chooses only among those endpoints
+    (provider.only, no provider.order, so sticky routing is not disabled).
+    """
+
+    allowed_providers: tuple[str, ...] = ()
     name: str = field(default="native_sticky", init=False)
 
+    def __post_init__(self) -> None:
+        allowed = self.allowed_providers
+        if allowed and (len(allowed) < 2 or len(set(allowed)) != len(allowed) or
+                        not all(isinstance(tag, str) and tag for tag in allowed)):
+            raise ValueError("allowed providers must be two or more distinct endpoint tags")
+
     def choose(self, request: RequestInfo, state: RoutingState) -> RoutingDecision:
+        if self.allowed_providers:
+            return RoutingDecision(None, self.name, "delegate_to_openrouter_within_allowed",
+                                   allowed_providers=self.allowed_providers)
         return RoutingDecision(None, self.name, "delegate_to_openrouter")
+
+
+def upstream_ttft_s(outcome: Mapping[str, Any]) -> float | None:
+    """Time from dispatch to the first streamed delta for a completed request."""
+    if outcome.get("status") != "completed":
+        return None
+    first, dispatch = outcome.get("first_delta_s"), outcome.get("dispatch_s")
+    if not isinstance(first, (int, float)) or not isinstance(dispatch, (int, float)):
+        return None
+    value = float(first) - float(dispatch)
+    return value if math.isfinite(value) and value >= 0 else None
+
+
+class RecentLatencyPolicy:
+    """Naive baseline: route every request to the lowest recent median TTFT.
+
+    Uses only this run's completed requests (plus optional frozen priors).
+    Endpoints without a sample are tried first, in configured order. It ignores
+    cache state, prompt size, and price by design, so it may switch often.
+    """
+
+    name = "recent_latency"
+
+    def __init__(self, providers: Sequence[str], window: int = 5,
+                 priors: Mapping[str, float] | None = None) -> None:
+        providers = tuple(providers)
+        if (len(providers) < 2 or len(set(providers)) != len(providers) or
+                not all(isinstance(tag, str) and tag for tag in providers)):
+            raise ValueError("latency routing needs two or more distinct endpoint tags")
+        if type(window) is not int or window < 1:
+            raise ValueError("latency window must be a positive integer")
+        priors = dict(priors or {})
+        if not priors.keys() <= set(providers):
+            raise ValueError("latency priors must name configured endpoints")
+        if any(not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0 for v in priors.values()):
+            raise ValueError("latency priors must be finite, nonnegative seconds")
+        self.providers, self.window = providers, window
+        self.priors = {tag: float(v) for tag, v in priors.items()}
+        self.samples: dict[str, deque[float]] = {tag: deque(maxlen=window) for tag in providers}
+        for tag, value in self.priors.items():
+            self.samples[tag].append(value)
+        self._lock = threading.Lock()
+
+    def choose(self, request: RequestInfo, state: RoutingState) -> RoutingDecision:
+        with self._lock:
+            counts = {tag: len(self.samples[tag]) for tag in self.providers}
+            medians = {tag: statistics.median(self.samples[tag]) if self.samples[tag] else None
+                       for tag in self.providers}
+        unmeasured = [tag for tag in self.providers if not counts[tag]]
+        if unmeasured:
+            provider, reason = unmeasured[0], "explore_unmeasured_endpoint"
+        else:
+            order = {tag: i for i, tag in enumerate(self.providers)}
+            provider = min(self.providers, key=lambda tag: (medians[tag], order[tag]))
+            reason = "lowest_recent_median_ttft"
+        return RoutingDecision(provider, self.name, reason, estimates={
+            "median_ttft_s": medians, "samples": counts, "window": self.window})
+
+    def observe(self, provider: str | None, outcome: Mapping[str, Any]) -> None:
+        value = upstream_ttft_s(outcome)
+        if provider in self.samples and value is not None:
+            with self._lock:
+                self.samples[provider].append(value)
 
 
 @dataclass(frozen=True)

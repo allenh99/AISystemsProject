@@ -108,13 +108,17 @@ request between successful compactions. Session replacement requires a new run.
 
 All live policies implement `choose(RequestInfo, RoutingState)` in
 [policy.py](../routing_experiment/policy.py). The gateway applies their results;
-policy implementations do not perform HTTP requests or rewrite prompts.
+policy implementations do not perform HTTP requests or rewrite prompts. A
+policy that learns from the run (currently only `RecentLatencyPolicy`) also
+defines `observe(provider, outcome)`, which the gateway calls after each
+request with its status and timing, before the next request is routed.
 
 | Policy | Current behavior | Role in the study |
 | --- | --- | --- |
 | `FixedPolicy` | Always select the configured endpoint | Run once with A and once with B as fixed-provider baselines |
-| `NativeStickyPolicy` | Return no manually selected endpoint | Let OpenRouter manage routing with a stable session ID |
+| `NativeStickyPolicy` | Return no manually selected endpoint, optionally restricted to A and B | Let OpenRouter manage routing and stickiness with a stable session ID |
 | `RequestPricePolicy` | Select the lowest estimated current-request cost | Baseline that ignores cache reuse and switching penalties |
+| `RecentLatencyPolicy` | Select the lowest recent median TTFT, exploring unmeasured endpoints first | Naive latency baseline from the proposal; ignores price and cache |
 | `CompactionAwarePolicy` | Compare frozen remaining-cost forecasts at the first request after compaction | Proposed boundary decision; needs calibrated inputs |
 | `CompactionAwarePlaceholder` | Stay on the current endpoint at every turn | Preserve the original no-switch integration control |
 

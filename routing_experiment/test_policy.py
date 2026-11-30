@@ -7,10 +7,10 @@ from decimal import Decimal
 from pathlib import Path
 
 from .policy import (AdaptiveForecast, CompactionAwarePlaceholder, CompactionAwarePolicy,
-                     FixedPolicy, NativeStickyPolicy, RemainingTokens, RequestInfo,
-                     RequestPricePolicy, RequestPrices, RoutingState, TokenPrices,
+                     FixedPolicy, NativeStickyPolicy, RecentLatencyPolicy, RemainingTokens,
+                     RequestInfo, RequestPricePolicy, RequestPrices, RoutingState, TokenPrices,
                      TurnForecast, load_compaction_aware_policy, load_request_prices,
-                     serialized_context_bytes)
+                     serialized_context_bytes, upstream_ttft_s)
 
 
 class PolicyTests(unittest.TestCase):
@@ -146,6 +146,61 @@ class PolicyTests(unittest.TestCase):
         for price in ("NaN", "Infinity", "-0.01"):
             with self.assertRaises(ValueError):
                 RequestPrices(Decimal(price), Decimal(0))
+
+
+
+def done(first, dispatch=0.0, status="completed"):
+    return {"status": status, "dispatch_s": dispatch, "first_delta_s": first}
+
+
+class BaselinePolicyTests(unittest.TestCase):
+    def test_native_sticky_restriction_is_validated_and_returned(self):
+        decision = NativeStickyPolicy(("alpha", "beta")).choose(RequestInfo({}), RoutingState(None))
+        self.assertIsNone(decision.provider)
+        self.assertEqual(decision.allowed_providers, ("alpha", "beta"))
+        self.assertEqual(NativeStickyPolicy().choose(RequestInfo({}), RoutingState(None)).allowed_providers, ())
+        for bad in (("alpha",), ("alpha", "alpha"), ("alpha", "")):
+            with self.assertRaises(ValueError):
+                NativeStickyPolicy(bad)
+
+    def test_ttft_uses_completed_requests_only(self):
+        self.assertAlmostEqual(upstream_ttft_s(done(1.5, 0.25)), 1.25)
+        self.assertIsNone(upstream_ttft_s(done(1.5, status="upstream_error")))
+        self.assertIsNone(upstream_ttft_s(done(None)))
+        self.assertIsNone(upstream_ttft_s(done(0.1, 0.5)))  # negative: clock problem, not a sample
+        self.assertIsNone(upstream_ttft_s(done(float("nan"))))
+
+    def test_latency_explores_in_order_then_picks_lowest_median_in_window(self):
+        policy = RecentLatencyPolicy(("alpha", "beta"), window=3)
+        state = RoutingState("alpha")
+        self.assertEqual(policy.choose(RequestInfo({}), state).provider, "alpha")
+        policy.observe("alpha", done(1.0))
+        decision = policy.choose(RequestInfo({}), state)
+        self.assertEqual((decision.provider, decision.reason), ("beta", "explore_unmeasured_endpoint"))
+        policy.observe("beta", done(2.0))
+        self.assertEqual(policy.choose(RequestInfo({}), state).provider, "alpha")
+        for value in (5.0, 5.0, 5.0):  # window 3 drops alpha's old 1.0 sample
+            policy.observe("alpha", done(value))
+        decision = policy.choose(RequestInfo({}, kind="compaction"), state)
+        self.assertEqual((decision.provider, decision.reason), ("beta", "lowest_recent_median_ttft"))
+        self.assertEqual(decision.estimates["median_ttft_s"], {"alpha": 5.0, "beta": 2.0})
+        policy.observe("gamma", done(0.1))  # unknown endpoint ignored
+        policy.observe(None, done(0.1))
+        self.assertEqual(set(policy.samples), {"alpha", "beta"})
+
+    def test_latency_ties_go_to_configured_order_and_priors_skip_exploration(self):
+        policy = RecentLatencyPolicy(("beta", "alpha"), priors={"beta": 1.0, "alpha": 1.0})
+        decision = policy.choose(RequestInfo({}), RoutingState(None))
+        self.assertEqual((decision.provider, decision.reason), ("beta", "lowest_recent_median_ttft"))
+        self.assertEqual(policy.choose(RequestInfo({}), RoutingState(None)).provider, "beta")
+
+    def test_latency_rejects_bad_configuration(self):
+        cases = [(("alpha",), {}), (("a", "a"), {}), (("a", "b"), {"window": 0}),
+                 (("a", "b"), {"priors": {"c": 1.0}}), (("a", "b"), {"priors": {"a": -1}}),
+                 (("a", "b"), {"priors": {"a": float("inf")}})]
+        for providers, kwargs in cases:
+            with self.assertRaises(ValueError):
+                RecentLatencyPolicy(providers, **kwargs)
 
 
 if __name__ == "__main__":

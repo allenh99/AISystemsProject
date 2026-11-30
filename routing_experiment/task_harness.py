@@ -114,6 +114,11 @@ class RequestLimitPolicy:
         self.accepted += 1
         return decision
 
+    def observe(self, provider: str | None, outcome: Mapping[str, Any]) -> None:
+        observe = getattr(self.policy, "observe", None)
+        if observe is not None:
+            observe(provider, outcome)
+
 
 def write_pi_config(agent_dir: Path, project: Path, model: str, base_url: str,
                     context_window: int, max_output_tokens: int, reserve_tokens: int) -> None:

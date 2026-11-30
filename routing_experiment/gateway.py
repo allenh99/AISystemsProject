@@ -20,8 +20,9 @@ from uuid import uuid4
 from .compaction import CompactionTracker, SynchronizationError
 from .openrouter import OpenRouterClient
 from .policy import (CompactionAwarePlaceholder, CompactionAwarePolicy, FixedPolicy,
-                     NativeStickyPolicy, RequestInfo, RequestPricePolicy, RoutingDecision,
-                     RoutingPolicy, RoutingState, load_compaction_aware_policy, load_request_prices)
+                     NativeStickyPolicy, RecentLatencyPolicy, RequestInfo, RequestPricePolicy,
+                     RoutingDecision, RoutingPolicy, RoutingState, load_compaction_aware_policy,
+                     load_request_prices)
 from .telemetry import Journal, billing_fields, pinned_provider, usage_fields
 
 
@@ -127,6 +128,9 @@ class GatewayServer(ThreadingHTTPServer):
         body["session_id"] = self.run_id
         if decision.provider:
             body["provider"] = pinned_provider(decision.provider)
+        elif decision.allowed_providers:
+            # No provider.order: OpenRouter documents that order disables sticky routing.
+            body["provider"] = {"only": list(decision.allowed_providers)}
         else:
             body.pop("provider", None)
         self.provider = decision.provider
@@ -272,7 +276,8 @@ class GatewayHandler(BaseHTTPRequestHandler):
         server.journal.write("routing_decision", **common, previous_provider=previous_provider,
                               switched=decision.provider != previous_provider and previous_provider is not None,
                               reason=decision.reason, implemented=decision.implemented,
-                              estimates=dict(decision.estimates))
+                              estimates=dict(decision.estimates),
+                              allowed_providers=list(decision.allowed_providers) or None)
         server.journal.write("request_started", **common, stream=body.get("stream", False))
         url = urlsplit(server.client.base_url)
         connection: http.client.HTTPConnection | None = None
@@ -348,10 +353,18 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 connection.close()
             # Close the client response before any billing network operation.
             self.close_connection = True
+            first_delta_s = min(observer.first.values()) if observer.first else None
+            observe = getattr(server.policy, "observe", None)
+            if observe is not None:
+                try:
+                    observe(decision.provider, {"status": status, "dispatch_s": dispatch_s,
+                                                "first_delta_s": first_delta_s})
+                except Exception as exc:  # a learning policy must never break journaling
+                    server.journal.write("policy_observe_error", **common, error_type=type(exc).__name__)
             server.journal.write("request_finished", **common, generation_id=observer.generation_id,
                 status=status, http_status=http_status, error_type=error_type,
                 dispatch_s=dispatch_s, first_byte_s=first_byte_s,
-                first_delta_s=min(observer.first.values()) if observer.first else None,
+                first_delta_s=first_delta_s,
                 first_text_s=observer.first.get("text"), first_reasoning_s=observer.first.get("reasoning"),
                 first_tool_s=observer.first.get("tool"), last_delta_s=observer.last_delta_s,
                 response_time_s=time.monotonic() - started, parse_errors=observer.parse_errors,
@@ -366,8 +379,14 @@ def main() -> None:
     routing = parser.add_mutually_exclusive_group()
     routing.add_argument("--provider", help="Exact fixed OpenRouter endpoint slug")
     routing.add_argument("--native-sticky", action="store_true")
-    parser.add_argument("--policy", choices=("fixed", "native-sticky", "request-price",
+    parser.add_argument("--policy", choices=("fixed", "native-sticky", "request-price", "recent-latency",
                                             "compaction-aware", "compaction-aware-placeholder"))
+    parser.add_argument("--allowed-providers",
+                        help="Comma-separated endpoint tags: native-sticky routes only within them; "
+                             "recent-latency compares them (first tag is tried first)")
+    parser.add_argument("--latency-window", type=int, default=5, help="Recent TTFT samples per endpoint")
+    parser.add_argument("--latency-prior", action="append", default=[], metavar="TAG=SECONDS",
+                        help="Frozen starting TTFT sample for recent-latency (repeatable)")
     parser.add_argument("--initial-provider", help="Starting endpoint for adaptive routing")
     parser.add_argument("--adaptive-config", type=Path, help="Frozen forecasts and prices for compaction-aware routing")
     parser.add_argument("--pricing-manifest", type=Path, help="Feasibility manifest for request-price routing")
@@ -395,6 +414,11 @@ def main() -> None:
             raise ValueError("--adaptive-config is only for compaction-aware routing")
         if args.pricing_manifest and name != "request-price":
             raise ValueError("--pricing-manifest is only for request-price routing")
+        allowed = tuple(tag.strip() for tag in args.allowed_providers.split(",")) if args.allowed_providers else ()
+        if allowed and name not in ("native-sticky", "recent-latency"):
+            raise ValueError("--allowed-providers is only for native-sticky or recent-latency routing")
+        if args.latency_prior and name != "recent-latency":
+            raise ValueError("--latency-prior is only for recent-latency routing")
         provider = args.provider
         manifest_hash = None
         adaptive_config_hash = None
@@ -403,7 +427,17 @@ def main() -> None:
                 raise ValueError("fixed routing requires --provider")
             policy = FixedPolicy(provider)
         elif name == "native-sticky":
-            policy = NativeStickyPolicy()
+            policy = NativeStickyPolicy(allowed)
+        elif name == "recent-latency":
+            if not allowed:
+                raise ValueError("recent-latency requires --allowed-providers")
+            priors = {}
+            for item in args.latency_prior:
+                tag, sep, seconds = item.rpartition("=")
+                if not sep or not tag:
+                    raise ValueError("--latency-prior must look like TAG=SECONDS")
+                priors[tag] = float(seconds)
+            policy = RecentLatencyPolicy(allowed, args.latency_window, priors)
         elif name == "request-price":
             if not args.pricing_manifest:
                 raise ValueError("request-price requires --pricing-manifest")
@@ -436,6 +470,9 @@ def main() -> None:
                               require_compaction_events=server.compaction.required,
                               pricing_manifest_sha256=manifest_hash,
                               adaptive_config_sha256=adaptive_config_hash,
+                              allowed_providers=list(allowed) or None,
+                              latency_window=policy.window if isinstance(policy, RecentLatencyPolicy) else None,
+                              latency_priors=policy.priors if isinstance(policy, RecentLatencyPolicy) else None,
                               expected_output_tokens=args.expected_output_tokens if name == "request-price" else None,
                               prices={slug: {"input": str(p.input), "output": str(p.output), "request": str(p.request)}
                                       for slug, p in policy.prices.items()} if isinstance(policy, RequestPricePolicy) else None)

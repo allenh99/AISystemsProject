@@ -16,7 +16,8 @@ from .gateway import GatewayHandler, GatewayServer, StreamObserver
 from .openrouter import OpenRouterClient
 from .telemetry import Journal
 from .policy import (AdaptiveForecast, CompactionAwarePlaceholder, CompactionAwarePolicy,
-                     RequestPricePolicy, RequestPrices, RoutingDecision, TokenPrices, TurnForecast)
+                     NativeStickyPolicy, RecentLatencyPolicy, RequestPricePolicy, RequestPrices,
+                     RoutingDecision, TokenPrices, TurnForecast)
 from .test_compaction import event, phase_headers
 
 
@@ -43,6 +44,10 @@ class Upstream(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.calls.append((body, self.headers.get("Authorization")))
         mode = self.server.mode
+        pinned = (body.get("provider") or {}).get("only") or [None]
+        delay = self.server.delays.get(pinned[0], 0)
+        if delay:
+            time.sleep(delay)  # simulated provider queueing before the first byte
         if mode == "http_error":
             data = b'{"error":{"message":"rejected"}}'
             status, content_type = 429, "application/json"
@@ -85,7 +90,7 @@ def running_gateway(mode="normal", provider="alpha", billing_gate=None, policy=N
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "events.jsonl"
         with ThreadingHTTPServer(("127.0.0.1", 0), Upstream) as upstream, Journal(path) as journal:
-            upstream.mode, upstream.calls = mode, []
+            upstream.mode, upstream.calls, upstream.delays = mode, [], {}
             upstream.release = threading.Event()
             thread = threading.Thread(target=upstream.serve_forever)
             thread.start()
@@ -361,6 +366,52 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(row["policy"], "native_sticky")
             self.assertIsNone(row["requested_provider"])
             self.assertNotIn("private response", path.read_text())
+
+    def test_native_sticky_within_allowed_sends_only_without_order(self):
+        policy = NativeStickyPolicy(("alpha", "beta"))
+        with running_gateway(provider=None, policy=policy) as (gateway, upstream, path):
+            self.complete(gateway, None)
+            self.complete(gateway, None)
+            wait_rows(path, "billing")
+            for body, _ in upstream.calls:
+                self.assertEqual(body["provider"], {"only": ["alpha", "beta"]})
+                self.assertEqual(body["session_id"], "run-one")
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            decisions = [r for r in rows if r["event"] == "routing_decision"]
+            self.assertEqual([r["allowed_providers"] for r in decisions], [["alpha", "beta"]] * 2)
+            self.assertTrue(all(r["requested_provider"] is None and not r["switched"] for r in decisions))
+
+    def test_recent_latency_explores_then_follows_the_faster_endpoint(self):
+        policy = RecentLatencyPolicy(("alpha", "beta"), window=3)
+        with running_gateway(provider="alpha", policy=policy) as (gateway, upstream, path):
+            upstream.delays = {"alpha": 0.15}
+            for _ in range(4):
+                self.complete(gateway, None)
+            self.post_event(gateway, event("bridge_ready"))  # barrier: last handler finished
+            routed = [body["provider"]["only"] for body, _ in upstream.calls]
+            # Explore alpha (configured first), explore beta, then stay on faster beta.
+            self.assertEqual(routed, [["alpha"], ["beta"], ["beta"], ["beta"]])
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            decisions = [r for r in rows if r["event"] == "routing_decision"]
+            self.assertEqual([r["reason"] for r in decisions],
+                             ["explore_unmeasured_endpoint"] * 2 + ["lowest_recent_median_ttft"] * 2)
+            self.assertEqual([r["switched"] for r in decisions], [False, True, False, False])
+            self.assertEqual(decisions[-1]["estimates"]["samples"], {"alpha": 1, "beta": 2})
+            self.assertGreater(decisions[-1]["estimates"]["median_ttft_s"]["alpha"],
+                               decisions[-1]["estimates"]["median_ttft_s"]["beta"])
+            self.assertFalse(any(r["event"] == "policy_observe_error" for r in rows))
+
+    def test_recent_latency_ignores_failed_requests(self):
+        policy = RecentLatencyPolicy(("alpha", "beta"))
+        with running_gateway(mode="http_error", provider="alpha", policy=policy) as (gateway, upstream, path):
+            for _ in range(2):
+                client, response = request(gateway)
+                self.assertEqual(response.status, 429)
+                response.read(); client.close()
+            self.post_event(gateway, event("bridge_ready"))
+            # Failures add no samples, so the policy keeps exploring alpha.
+            self.assertEqual([body["provider"]["only"] for body, _ in upstream.calls], [["alpha"], ["alpha"]])
+            self.assertEqual(len(policy.samples["alpha"]), 0)
 
     def test_bad_auth_model_and_overlap_do_not_reach_upstream(self):
         with running_gateway() as (gateway, upstream, path):

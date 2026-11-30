@@ -263,7 +263,9 @@ remains available unchanged. No new Python dependencies are required.
 | --- | --- | --- |
 | `--provider EXACT_A` or `--policy fixed --provider EXACT_A` | `FixedPolicy` | Always pin A; use B for the other fixed baseline |
 | `--native-sticky` or `--policy native-sticky` | `NativeStickyPolicy` | Omit manual routing; keep one stable OpenRouter session ID |
+| `--policy native-sticky --allowed-providers A,B` | `NativeStickyPolicy(("A","B"))` | Let OpenRouter route and stick, but only between A and B (`provider.only`, no `order`) |
 | `--policy request-price --pricing-manifest FILE` | `RequestPricePolicy` | Choose the lowest forecast cost on every request, including summary requests |
+| `--policy recent-latency --allowed-providers A,B [--latency-window 5] [--latency-prior A=SECONDS]` | `RecentLatencyPolicy` | Choose the lowest median TTFT over each endpoint's recent completed requests |
 | `--policy compaction-aware --initial-provider EXACT_A --adaptive-config FILE` | `CompactionAwarePolicy` | Compare frozen remaining-cost forecasts at the first agent request after compaction |
 | `--policy compaction-aware-placeholder --initial-provider EXACT_A` | `CompactionAwarePlaceholder` | Stay on A, including after successful compaction |
 
@@ -286,6 +288,27 @@ does not model multimodal charges or context-dependent price tiers. It ignores
 cached reads/writes and future switching penalties by design. Ties are broken
 by endpoint tag. It may always pick the same provider. Final cost still comes
 from generation billing, not this estimate.
+
+**Sticky restricted to A and B.** Plain `native-sticky` lets OpenRouter pick
+any endpoint for the model, which can include a third provider and makes the
+comparison with a two-provider policy unfair. `--allowed-providers A,B` sends
+`provider: {"only": [A, B]}` with the run's `session_id`. OpenRouter's docs say
+sticky routing is disabled by `provider.order`; they do not say whether `only`
+affects it, so the gateway deliberately omits `order`. **Whether sticky routing
+stays active under `only` is unverified until a live run shows a stable
+`actual_provider` with cache reads.** OpenRouter, not the gateway, picks the
+first endpoint, so `requested_provider` is empty; use billing's actual provider.
+
+**Recent-latency baseline.** TTFT is `first_delta_s - dispatch_s` from
+completed requests only (errors, timeouts, and truncated streams add no
+sample). Endpoints without a sample are tried first, in `--allowed-providers`
+order, so a fresh run explores A, then B. `--latency-prior TAG=SECONDS` adds a
+frozen starting sample (for example from a calibration pilot) and skips that
+exploration. Ties go to the earlier tag. This is a naive baseline by design:
+TTFT also depends on prompt length and cache warmth, which it does not
+normalize, and it ignores price, so it may switch often. Observations come from
+the same run only; a fresh gateway starts empty. The journal records each
+decision's medians and sample counts.
 
 Example price baseline:
 
