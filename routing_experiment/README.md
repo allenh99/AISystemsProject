@@ -1,6 +1,6 @@
 # Compaction routing experiments
 
-This package implements **request replay**, endpoint feasibility checks, a **streaming local gateway**, compaction-event integration, routing baselines, and a separate Pi compaction pilot for the [experiment plan](../compaction-aware-routing-experiment-plan.md). The replay runner itself does not drive Pi or create compaction: a `post_compaction` step is a supplied prompt snapshot with a phase label. Its tiny example is only a shape check. The adaptive policy is a clearly labeled placeholder that stays on its current provider. Coding-task grading remains future work.
+This package implements **request replay**, endpoint feasibility checks, a **streaming local gateway**, compaction-event integration, routing baselines, a Pi coding-task harness, and a separate Pi compaction pilot for the [experiment plan](../compaction-aware-routing-experiment-plan.md). The replay runner itself does not drive Pi or create compaction: a `post_compaction` step is a supplied prompt snapshot with a phase label. Its tiny example is only a shape check. The adaptive policy is a clearly labeled placeholder that stays on its current provider.
 
 `Candidate(label, model_id, provider_slug)` supports either two different models or the same model pinned to two provider endpoints. Keep the model identical when the causal question is provider switching; changing models also changes capability and task quality. The replay `Transport` and the HTTP gateway share `OpenRouterClient` billing/discovery facilities; the gateway does not replay snapshots.
 
@@ -28,9 +28,9 @@ To execute, set `OPENROUTER_API_KEY` in your environment and add `--execute`. Se
 
 Every repeat adds a unique marker at the start of the first message, stable across its requests and shared by paired A/B runs. This reduces cache contamination between repeats. The exported JSON omits prompt and response text. `task_success` remains null until a task-specific scorer is provided. The cost total includes every replay step, including any step labeled `compaction` that you explicitly supply.
 
-## Next integration step
+## Replay integration context
 
-Build a Pi adapter that captures actual pre/post compaction requests and the summary-generation call. Feed those request snapshots through this runner for controlled replay, then connect an agent harness and task checker to measure live task success. Use longer stable prefixes than the tiny example and verify both endpoints expose cache-read and billed-cost metadata before drawing a conclusion.
+The replay runner uses supplied prompt snapshots. The live coding-task harness below measures task success and automatic Pi compaction separately. Use longer stable prefixes than the tiny example and verify both endpoints expose cache-read and billed-cost metadata before drawing a conclusion.
 
 ## Small CompactBench pilot through Pi
 
@@ -163,8 +163,10 @@ does not send model requests; requests from Pi through it are billable.
 The gateway assigns `session_id=run_id` and replaces incoming provider routing
 with `order`, `only`, and `allow_fallbacks=false` for fixed runs. It preserves
 the request's messages, tool schemas, sampling options, and cache markers.
-Only the configured model is accepted. Overlapping generations are rejected
-with HTTP 409 because this gateway represents one sequential agent run.
+Only the configured model is accepted. A new request waits up to one second
+for the previous completed stream to finish journaling; genuinely overlapping
+generations are rejected with HTTP 409 because this gateway represents one
+sequential agent run.
 Non-streaming JSON and streaming SSE bytes are relayed without rewriting
 responses. The gateway never retries generation POSTs. Pi or another client
 may still retry; each received attempt gets a separate journal entry.
@@ -483,6 +485,47 @@ Known limits:
 - The offline end-to-end test uses a fake OpenRouter whose prefix cache is
   message-granular. It checks the harness and the expected pattern, not real
   provider behavior.
+
+## Pi coding-task harness and fixed-provider calibration
+
+`task_harness.py` copies a versioned task seed into a fresh work directory,
+starts an isolated Pi RPC session through the streaming gateway, runs the task's
+checker, and joins gateway calls to resolved OpenRouter charges. The first
+fixture, `task_cases/config_limit`, asks Pi to fix configuration precedence and
+preserve zero as a valid limit. Its test fails on the seed and passes after the
+fix. `PROJECT_CONTEXT.md` contains synthetic history long enough to exercise
+automatic compaction. Every attempt uses Pi's native `pi-default` compaction
+with `keepRecentTokens=0`, the same model and tools, and a fresh workspace.
+
+`calibration.py` runs that task once on each fixed provider by default. It
+requires a feasibility report with passing tool, provider, cache, and billing
+checks. It alternates provider order on additional repeats and records task
+success, actual model/provider, compactions, remaining calls after the first
+compaction, cache reads, output tokens, resolved cost, and wall time. The
+adaptive routing policy remains a placeholder; this command exercises only
+fixed-provider arms.
+
+Inspect the plan and fixture without sending model requests:
+
+```sh
+python3 -m routing_experiment.calibration \
+  --model deepseek/deepseek-v4.1-flash-1017 \
+  --provider-a deepinfra/fp8/flex --provider-b pearl-research/fp8 \
+  --feasibility-manifest results/feasibility-05/manifest.json \
+  --feasibility-report results/feasibility-05/summary-reconciled.json \
+  --output-dir results/calibration-01
+```
+
+When a Pi binary and an OpenRouter key are available, add `--pi-bin PATH`,
+`--env-file .env`, and `--execute` to run the billable pilot. The defaults
+allow at most 18 model requests and 180 seconds per attempt, and stop between
+attempts at a $0.20 resolved-cost budget. The printed uncached list-price
+estimate is a planning estimate, not a guaranteed spend cap. Use a new output
+directory for each run. Pi session data, task copies, and journals stay local;
+`manifest.json` and `summary.json` are the shareable metadata files. A pilot
+needs both tasks to pass, at least one compaction in each attempt, resolved
+billing, correct providers, and the same actual model revision before it is
+valid for comparison.
 
 ## Compaction strategy x model matrix (`compaction_matrix.py`)
 

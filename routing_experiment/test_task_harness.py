@@ -1,0 +1,109 @@
+"""Offline checks for reproducible coding-task attempts and calibration."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import tempfile
+import unittest
+from decimal import Decimal
+from pathlib import Path
+from unittest.mock import patch
+
+from .calibration import DEFAULT_TASK, attempt_metrics, planning_estimate, validate_feasibility
+from .policy import FixedPolicy, RequestInfo, RoutingState
+from .task_harness import (RequestLimitPolicy, TaskRunConfig, TaskSpec, check_task,
+                           pi_environment, summarize_attempt, verify_task_starts_failing,
+                           write_pi_config)
+from .telemetry import Journal
+
+
+class TaskHarnessTests(unittest.TestCase):
+    def test_task_starts_failing_and_fresh_snapshot_can_be_fixed(self) -> None:
+        task = TaskSpec.load(DEFAULT_TASK)
+        verify_task_starts_failing(task)
+        original = task.seed_sha256()
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp) / "work"
+            shutil.copytree(task.seed, work)
+            self.assertFalse(check_task(task, work, 10)["passed"])
+            source = work / "limits.py"
+            source.write_text(source.read_text().replace("configured or override or default",
+                                                       "override if override is not None else configured if configured is not None else default"))
+            self.assertTrue(check_task(task, work, 10)["passed"])
+        self.assertEqual(task.seed_sha256(), original)
+
+    def test_pi_default_settings_and_gateway_key_isolation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            work = root / "work"
+            work.mkdir()
+            write_pi_config(root / "agent", work, "vendor/model", "http://127.0.0.1:9/v1",
+                            16384, 2048, 10000)
+            settings = json.loads((work / ".pi" / "settings.json").read_text())
+            self.assertEqual(settings["compaction"], {"enabled": True, "keepRecentTokens": 0,
+                                                      "reserveTokens": 10000})
+            models = json.loads((root / "agent" / "models.json").read_text())
+            self.assertEqual(models["providers"]["openrouter"]["modelOverrides"]["vendor/model"],
+                             {"contextWindow": 16384, "maxTokens": 2048})
+            with patch.dict(os.environ, {"OPENROUTER_API_KEY": "real-secret"}):
+                env = pi_environment(root / "agent", "local-token", "run-1", "http://127.0.0.1:9")
+            self.assertEqual(env["OPENROUTER_API_KEY"], "local-token")
+            self.assertEqual(env["ROUTING_GATEWAY_TOKEN"], "local-token")
+            self.assertNotIn("real-secret", env.values())
+
+    def test_request_limit_bounds_upstream_dispatches(self) -> None:
+        limited = RequestLimitPolicy(FixedPolicy("p/a"), 2)
+        info, state = RequestInfo({"messages": []}), RoutingState("p/a")
+        self.assertEqual(limited.choose(info, state).provider, "p/a")
+        self.assertEqual(limited.choose(info, state).provider, "p/a")
+        with self.assertRaisesRegex(ValueError, "request limit"):
+            limited.choose(info, state)
+        self.assertTrue(limited.reached)
+        self.assertEqual(limited.accepted, 2)
+
+    def test_summary_joins_delayed_billing_and_counts_compaction(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "journals").mkdir()
+            (out / "billing").mkdir()
+            with Journal(out / "journals" / "gateway.jsonl") as journal:
+                journal.write("pi_event", pi_event="succeeded", compaction_id="c1")
+                journal.write("routing_decision", first_post_compaction=True)
+                journal.write("request_finished", request_id="r1", kind="agent", compaction_id="c1",
+                              first_post_compaction=True, status="completed", requested_provider="a",
+                              prompt_tokens=1000, cached_tokens=20, cache_write_tokens=0,
+                              completion_tokens=10, response_time_s=1.0, first_delta_s=0.2)
+            with Journal(out / "billing" / "auto-01.jsonl") as journal:
+                journal.write("billing", request_id="r1", actual_provider="A", actual_model="m",
+                              cost_usd="0.002", billing_status="resolved")
+            summary = summarize_attempt(out, task_id="t", policy="fixed", wall_time_s=4,
+                                        check={"passed": True}, pi_error_type=None,
+                                        request_limit_reached=False)
+            self.assertEqual(summary["total_cost_usd"], "0.002")
+            self.assertEqual(summary["compaction_count"], 1)
+            self.assertEqual(summary["first_post_compaction_count"], 1)
+            self.assertTrue(summary["task_success"])
+            metrics = attempt_metrics(summary, "a")
+            self.assertEqual(metrics["remaining_agent_calls_after_first_compaction"], 1)
+            self.assertEqual(metrics["first_post_cached_tokens"], 20)
+
+    def test_feasibility_accepts_one_observed_revision_but_not_missing_checks(self) -> None:
+        endpoints = [{"tag": tag, "pricing": {"prompt": "0.000001", "completion": "0.000002"}}
+                     for tag in ("a", "b")]
+        manifest = {"model": "vendor/alias", "endpoints": endpoints}
+        passes = {k: "pass" for k in ("tool_round_trip", "provider_identity", "cache_reads", "billing")}
+        report = {"same_actual_model_across_endpoints": True,
+                  "endpoints": {"a": passes, "b": passes}}
+        selected = validate_feasibility(manifest, report, "vendor/alias", "a", "b")
+        self.assertEqual(set(selected), {"a", "b"})
+        estimate = planning_estimate(TaskRunConfig("vendor/alias"), selected, ("a", "b"), 1)
+        self.assertGreater(Decimal(estimate), 0)
+        report["endpoints"]["b"] = {**passes, "billing": "unknown"}
+        with self.assertRaises(ValueError):
+            validate_feasibility(manifest, report, "vendor/alias", "a", "b")
+
+
+if __name__ == "__main__":
+    unittest.main()

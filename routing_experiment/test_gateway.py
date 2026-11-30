@@ -306,6 +306,17 @@ class GatewayTests(unittest.TestCase):
                 gateway.run_lock.release()
             self.assertEqual(upstream.calls, [])
 
+    def test_next_turn_waits_for_previous_handler_to_finish(self):
+        with running_gateway() as (gateway, upstream, path):
+            gateway.run_lock.acquire()
+            threading.Timer(0.05, gateway.run_lock.release).start()
+            client, response = request(gateway)
+            self.assertEqual(response.status, 200)
+            response.read(); client.close()
+            self.assertEqual(len(upstream.calls), 1)
+            self.assertEqual(next(r for r in wait_rows(path, "request_finished")
+                                  if r["event"] == "request_finished")["status"], "completed")
+
     def test_errors_and_truncated_streams_are_logged_without_retry(self):
         for mode, expected in (("http_error", "upstream_error"), ("stream_error", "upstream_error"), ("truncated", "incomplete")):
             with self.subTest(mode=mode), running_gateway(mode) as (gateway, upstream, path):

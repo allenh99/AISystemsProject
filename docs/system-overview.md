@@ -6,9 +6,9 @@ success. The experiment should use the same exact model at both providers so
 that provider routing, rather than model capability, is the main variable.
 
 The repository currently supplies provider checks, a live routing gateway,
-compaction instrumentation, baseline policies, and supporting diagnostics.
-**The adaptive compaction-aware policy is a placeholder, and the complete
-coding-task experiment has not yet been automated.**
+compaction instrumentation, baseline policies, and a small coding-task harness.
+**The adaptive compaction-aware policy is a placeholder, and the repeated
+coding-task comparison has not yet been automated.**
 
 See the [experiment plan](../compaction-aware-routing-experiment-plan.md) for
 the study protocol and the [routing README](../routing_experiment/README.md)
@@ -50,6 +50,8 @@ standard library; the small TypeScript extension runs inside Pi.
 | [openrouter.py](../routing_experiment/openrouter.py) | Share discovery, generation metadata, and non-streaming replay transport |
 | [telemetry.py](../routing_experiment/telemetry.py) | Write append-only journals and normalize usage/billing fields |
 | [reconcile.py](../routing_experiment/reconcile.py) | Recover pending charges without replaying inference requests |
+| [task_harness.py](../routing_experiment/task_harness.py) | Run Pi on a fresh task snapshot, check success, and reconcile attempt costs |
+| [calibration.py](../routing_experiment/calibration.py) | Plan and run a bounded A/B fixed-provider coding-task pilot |
 
 ## What happens during a run
 
@@ -146,7 +148,7 @@ no first-delta timing. Logs omit prompts, summaries, answers, and credentials.
 
 Count one resolved charge per request. Keep unknown charges visible and include
 compaction, retries, and failed attempts in task cost. Gateway response durations
-exclude tool execution, so a task harness must separately measure total wall time.
+exclude tool execution. The coding-task harness measures total wall time separately.
 
 ## Supporting diagnostics and remaining work
 
@@ -160,15 +162,18 @@ It checks retained information, not coding-task success or provider-switching
 savings. Its existing configuration disables extensions and does not automatically
 load the compaction bridge.
 
+The [coding-task harness](../routing_experiment/task_harness.py) runs Pi against
+a fresh synthetic repository snapshot and checks whether its tests pass. The
+[calibration command](../routing_experiment/calibration.py) runs one task on
+each fixed provider with native automatic `pi-default` compaction and resolved
+generation charges. This pilot is a small calibration check, not the repeated
+adaptive-policy comparison.
+
 To complete the experiment, the remaining work is to:
 
-- Validate the integration with real Pi and two suitable provider endpoints.
-- Run matched continuations from the same compacted checkpoint to measure the
-  switching penalty before and after compaction. The harness is
-  [phase1.py](../routing_experiment/phase1.py); it has not been run live yet.
+- Finish a valid two-provider coding-task calibration pilot.
 - Implement and calibrate the adaptive policy while preserving its interface.
-- Add reproducible coding tasks, clean repository resets, success checks, and
-  full-task time limits and timing.
+- Add more representative coding tasks and validate their outcome checks.
 - Run repeated, randomized policy comparisons and analyze cost, success, cache
   behavior, and completion time against both sticky and cheaper fixed routing.
 

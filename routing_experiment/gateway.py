@@ -203,8 +203,10 @@ class GatewayHandler(BaseHTTPRequestHandler):
         except (ValueError, OSError):
             self.json_response(400, {"error": "invalid or unsupported request"})
             return
-        # A gateway belongs to one sequential agent run. Reject accidental overlap.
-        if not self.server.run_lock.acquire(blocking=False):
+        # Pi can start its next turn as soon as it sees [DONE], just before the
+        # previous handler finishes journaling. Allow that short handoff while
+        # still rejecting a genuinely overlapping generation.
+        if not self.server.run_lock.acquire(timeout=1.0):
             self.json_response(409, {"error": "a generation is already active for this run"})
             return
         try:
