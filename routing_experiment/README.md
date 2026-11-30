@@ -1,6 +1,6 @@
 # Compaction routing experiments
 
-This package implements **request replay**, endpoint feasibility checks, a **streaming local gateway**, compaction-event integration, routing baselines, a Pi coding-task harness, and a separate Pi compaction pilot for the [experiment plan](../compaction-aware-routing-experiment-plan.md). The replay runner itself does not drive Pi or create compaction: a `post_compaction` step is a supplied prompt snapshot with a phase label. Its tiny example is only a shape check. The adaptive policy is a clearly labeled placeholder that stays on its current provider.
+This package implements **request replay**, endpoint feasibility checks, a **streaming local gateway**, compaction-event integration, routing baselines, a Pi coding-task harness, a forecast-based compaction-aware policy, and a separate Pi compaction pilot for the [experiment plan](../compaction-aware-routing-experiment-plan.md). The replay runner itself does not drive Pi or create compaction: a `post_compaction` step is a supplied prompt snapshot with a phase label. Its tiny example is only a shape check. The original no-switch adaptive placeholder remains available.
 
 `Candidate(label, model_id, provider_slug)` supports either two different models or the same model pinned to two provider endpoints. Keep the model identical when the causal question is provider switching; changing models also changes capability and task quality. The replay `Transport` and the HTTP gateway share `OpenRouterClient` billing/discovery facilities; the gateway does not replay snapshots.
 
@@ -248,22 +248,23 @@ billing work; hard termination can leave pending records for reconciliation.
 
 With the Pi extension below, the gateway labels compaction calls and the first
 request after successful compaction. It does not fork checkpoints, grade
-coding tasks, or enforce a task wall-time limit. The adaptive algorithm itself
-remains unimplemented.
+coding tasks, or enforce a task wall-time limit. The separate coding-task
+harness below handles task grading and full-task timing.
 
 ## Compaction integration and routing policies
 
 Policy implementations live in `policy.py`; `GatewayServer.route_request()`
 calls `policy.choose(RequestInfo, RoutingState)` and applies its decision.
 `compaction.py` owns event ordering and boundary tracking. The existing
-forecast/cost helper functions remain available but are not wired to the
-placeholder. No new Python dependencies are required.
+forecast/cost helper functions are used by the adaptive policy; the placeholder
+remains available unchanged. No new Python dependencies are required.
 
 | CLI selection | Implementation | Behavior |
 | --- | --- | --- |
 | `--provider EXACT_A` or `--policy fixed --provider EXACT_A` | `FixedPolicy` | Always pin A; use B for the other fixed baseline |
 | `--native-sticky` or `--policy native-sticky` | `NativeStickyPolicy` | Omit manual routing; keep one stable OpenRouter session ID |
 | `--policy request-price --pricing-manifest FILE` | `RequestPricePolicy` | Choose the lowest forecast cost on every request, including summary requests |
+| `--policy compaction-aware --initial-provider EXACT_A --adaptive-config FILE` | `CompactionAwarePolicy` | Compare frozen remaining-cost forecasts at the first agent request after compaction |
 | `--policy compaction-aware-placeholder --initial-provider EXACT_A` | `CompactionAwarePlaceholder` | Stay on A, including after successful compaction |
 
 The price baseline reads the selected endpoint list from the feasibility
@@ -295,6 +296,47 @@ python3 -m routing_experiment.gateway \
   --expected-output-tokens 256 --require-compaction-events \
   --run-id task1-price-01 --journal results/task1-price-01.jsonl
 ```
+
+The compaction-aware policy reads a separate JSON file frozen before the task
+run. `stay_tokens` and `switch_tokens` are totals over the remaining calls;
+the switch forecast must include B's first cold request and any cache-write
+premium. The `margin_usd` should come from pilot forecast error. The fields
+below show the schema; the values are illustrative and must be calibrated
+before an experiment:
+
+```json
+{
+  "model": "AUTHOR/MODEL",
+  "from_provider": "EXACT_A",
+  "to_provider": "EXACT_B",
+  "margin_usd": "0.001",
+  "stay_tokens": {"uncached_input": 1000, "cached_read": 2000, "cache_write": 0, "output": 300},
+  "switch_tokens": {"uncached_input": 3000, "cached_read": 0, "cache_write": 1000, "output": 300},
+  "prices": {
+    "EXACT_A": {"uncached_input": "0.000001", "cached_read": "0.0000001", "cache_write": "0.000001", "output": "0.000002"},
+    "EXACT_B": {"uncached_input": "0.0000008", "cached_read": "0.00000008", "cache_write": "0.0000008", "output": "0.0000015"}
+  }
+}
+```
+
+Start the gateway with:
+
+```sh
+python3 -m routing_experiment.gateway \
+  --model AUTHOR/MODEL --policy compaction-aware \
+  --initial-provider EXACT_A --adaptive-config PATH \
+  --run-id task1-adaptive-01 --journal results/task1-adaptive-01.jsonl
+```
+
+It rejects a model or initial-provider mismatch,
+missing token/price fields, negative token forecasts, and nonfinite or negative
+prices or margin. The gateway requires the Pi bridge, pins all summary and
+ordinary requests to the current provider, and considers a switch only at a
+successful compaction boundary. If it switches to B, it stays there on later
+turns. Each boundary decision logs estimated stay/switch costs and the margin;
+the startup journal records the config SHA-256. The configured forecast is
+reused at later boundaries while still on A, so calibrate it for that use or
+limit the experiment to one compaction. Actual cost still comes from billing.
 
 To run the adaptive placeholder, start the gateway in one terminal:
 
@@ -340,7 +382,7 @@ The installed Pi version must support these hooks for both ordinary and
 summary calls. Unsupported/missing hooks cause requests to be rejected, not
 silently treated as valid experimental data.
 
-The adaptive placeholder always requires bridge registration before accepting
+Both compaction-aware policies require bridge registration before accepting
 requests. For baseline runs, add `--require-compaction-events` to enforce the
 same requirement. Legacy fixed/sticky commands still work without the bridge;
 once a bridge registers, its phase headers are mandatory for that run.
@@ -374,11 +416,9 @@ selection from no endpoint is not counted as a switch.
 
 The placeholder logs `policy=compaction_aware_placeholder` and
 `implemented=false`; at the boundary its reason is
-`adaptive_policy_not_implemented`. **Do not label these runs as results from
-the adaptive algorithm.** Replace `CompactionAwarePlaceholder.choose()` with
-the future boundary decision, retaining the interface and measurement fields.
-Tests use a separate test-only switching policy to verify the plumbing without
-implementing or claiming an adaptive strategy.
+`adaptive_policy_not_implemented`. **Do not label placeholder runs as results
+from the adaptive algorithm.** The implemented `CompactionAwarePolicy` has a
+separate CLI selection and never falls back to the placeholder.
 
 ## Offline verification
 
@@ -502,8 +542,8 @@ requires a feasibility report with passing tool, provider, cache, and billing
 checks. It alternates provider order on additional repeats and records task
 success, actual model/provider, compactions, remaining calls after the first
 compaction, cache reads, output tokens, resolved cost, and wall time. The
-adaptive routing policy remains a placeholder; this command exercises only
-fixed-provider arms.
+calibration command exercises only fixed-provider arms; the separate adaptive
+policy requires frozen forecasts from a valid pilot.
 
 Inspect the plan and fixture without sending model requests:
 

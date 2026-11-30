@@ -1,4 +1,4 @@
-"""Live routing baselines and an explicit, non-adaptive compaction placeholder."""
+"""Live routing baselines and compaction-aware provider selection."""
 
 from __future__ import annotations
 
@@ -148,8 +148,8 @@ class TokenPrices:
     output: Decimal
 
     def __post_init__(self) -> None:
-        if any(value < 0 for value in vars(self).values()):
-            raise ValueError("token prices cannot be negative")
+        if any(not value.is_finite() or value < 0 for value in vars(self).values()):
+            raise ValueError("token prices must be finite and nonnegative")
 
 
 @dataclass(frozen=True)
@@ -162,8 +162,8 @@ class RemainingTokens:
     output: int
 
     def __post_init__(self) -> None:
-        if any(value < 0 for value in vars(self).values()):
-            raise ValueError("forecast token counts cannot be negative")
+        if any(type(value) is not int or value < 0 for value in vars(self).values()):
+            raise ValueError("forecast token counts must be nonnegative integers")
 
 
 def estimate_remaining_cost(tokens: RemainingTokens, prices: TokenPrices) -> Decimal:
@@ -175,6 +175,80 @@ def estimate_remaining_cost(tokens: RemainingTokens, prices: TokenPrices) -> Dec
         + tokens.cache_write * prices.cache_write
         + tokens.output * prices.output
     )
+
+
+@dataclass(frozen=True)
+class CompactionAwarePolicy:
+    """Use frozen, route-specific remaining-cost forecasts at a compaction boundary.
+
+    The switch forecast must include the alternative's first cold request and
+    any cache-write premium. No live usage or future task outcome enters choose().
+    """
+
+    from_provider: str
+    to_provider: str
+    stay_tokens: RemainingTokens
+    switch_tokens: RemainingTokens
+    prices: Mapping[str, TokenPrices]
+    margin_usd: Decimal
+    name: str = field(default="compaction_aware", init=False)
+
+    def __post_init__(self) -> None:
+        if (not isinstance(self.from_provider, str) or not isinstance(self.to_provider, str) or
+                not self.from_provider or not self.to_provider or
+                self.from_provider == self.to_provider):
+            raise ValueError("adaptive policy needs two distinct provider tags")
+        if not {self.from_provider, self.to_provider} <= self.prices.keys():
+            raise ValueError("adaptive policy needs prices for both providers")
+        if not self.margin_usd.is_finite() or self.margin_usd < 0:
+            raise ValueError("adaptive margin must be finite and nonnegative")
+
+    def choose(self, request: RequestInfo, state: RoutingState) -> RoutingDecision:
+        current = state.current_provider
+        if current not in (self.from_provider, self.to_provider):
+            raise ValueError("adaptive policy requires its configured initial provider")
+        if request.kind != "agent" or not request.first_post_compaction:
+            return RoutingDecision(current, self.name, "stay_between_compactions")
+        if current == self.to_provider:
+            return RoutingDecision(current, self.name, "already_on_alternative")
+
+        stay = estimate_remaining_cost(self.stay_tokens, self.prices[self.from_provider])
+        switch = estimate_remaining_cost(self.switch_tokens, self.prices[self.to_provider])
+        chosen = self.to_provider if stay - switch > self.margin_usd else current
+        return RoutingDecision(chosen, self.name,
+                               "switch_after_compaction" if chosen != current else "savings_below_margin",
+                               estimates={"stay_cost_usd": str(stay),
+                                          "switch_cost_usd": str(switch),
+                                          "margin_usd": str(self.margin_usd)})
+
+
+def load_compaction_aware_policy(path: Path, model: str) -> CompactionAwarePolicy:
+    """Load a pre-registered forecast; never infer one from the live task run."""
+    config = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError("adaptive config must be an object")
+    if config.get("model") != model:
+        raise ValueError("adaptive config model differs from the gateway model")
+
+    def tokens(key: str) -> RemainingTokens:
+        values = config[key]
+        if not isinstance(values, dict):
+            raise ValueError(f"{key} must be an object")
+        return RemainingTokens(*(values[field] for field in
+                                 ("uncached_input", "cached_read", "cache_write", "output")))
+
+    def prices(tag: str) -> TokenPrices:
+        values = config["prices"][tag]
+        if not isinstance(values, dict):
+            raise ValueError(f"prices for {tag} must be an object")
+        return TokenPrices(*(Decimal(str(values[field])) for field in
+                             ("uncached_input", "cached_read", "cache_write", "output")))
+
+    from_provider, to_provider = config["from_provider"], config["to_provider"]
+    return CompactionAwarePolicy(from_provider, to_provider,
+                                 tokens("stay_tokens"), tokens("switch_tokens"),
+                                 {tag: prices(tag) for tag in (from_provider, to_provider)},
+                                 Decimal(str(config["margin_usd"])))
 
 
 @dataclass(frozen=True)

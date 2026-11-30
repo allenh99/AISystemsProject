@@ -19,8 +19,9 @@ from uuid import uuid4
 
 from .compaction import CompactionTracker, SynchronizationError
 from .openrouter import OpenRouterClient
-from .policy import (CompactionAwarePlaceholder, FixedPolicy, NativeStickyPolicy, RequestInfo,
-                     RequestPricePolicy, RoutingDecision, RoutingPolicy, RoutingState, load_request_prices)
+from .policy import (CompactionAwarePlaceholder, CompactionAwarePolicy, FixedPolicy,
+                     NativeStickyPolicy, RequestInfo, RequestPricePolicy, RoutingDecision,
+                     RoutingPolicy, RoutingState, load_compaction_aware_policy, load_request_prices)
 from .telemetry import Journal, billing_fields, pinned_provider, usage_fields
 
 
@@ -100,10 +101,13 @@ class GatewayServer(ThreadingHTTPServer):
         self.client, self.journal = client, journal
         self.model, self.provider, self.run_id, self.token = model, provider, run_id, token
         self.policy = policy or (FixedPolicy(provider) if provider else NativeStickyPolicy())
-        if isinstance(self.policy, CompactionAwarePlaceholder) and not provider:
-            raise ValueError("the adaptive placeholder requires an initial provider")
+        adaptive = isinstance(self.policy, (CompactionAwarePolicy, CompactionAwarePlaceholder))
+        if adaptive and not provider:
+            raise ValueError("adaptive routing requires an initial provider")
+        if isinstance(self.policy, CompactionAwarePolicy) and provider != self.policy.from_provider:
+            raise ValueError("initial provider must match the adaptive policy config")
         self.compaction = CompactionTracker(run_id, required=require_compaction_events or
-                                            isinstance(self.policy, CompactionAwarePlaceholder))
+                                            adaptive)
         self.run_lock = threading.Lock()
         self.billing = ThreadPoolExecutor(max_workers=1, thread_name_prefix="billing")
         super().__init__(address, GatewayHandler)
@@ -355,8 +359,10 @@ def main() -> None:
     routing = parser.add_mutually_exclusive_group()
     routing.add_argument("--provider", help="Exact fixed OpenRouter endpoint slug")
     routing.add_argument("--native-sticky", action="store_true")
-    parser.add_argument("--policy", choices=("fixed", "native-sticky", "request-price", "compaction-aware-placeholder"))
-    parser.add_argument("--initial-provider", help="Starting endpoint for the adaptive placeholder")
+    parser.add_argument("--policy", choices=("fixed", "native-sticky", "request-price",
+                                            "compaction-aware", "compaction-aware-placeholder"))
+    parser.add_argument("--initial-provider", help="Starting endpoint for adaptive routing")
+    parser.add_argument("--adaptive-config", type=Path, help="Frozen forecasts and prices for compaction-aware routing")
     parser.add_argument("--pricing-manifest", type=Path, help="Feasibility manifest for request-price routing")
     parser.add_argument("--expected-output-tokens", type=int, default=256)
     parser.add_argument("--require-compaction-events", action="store_true", help="Wait for the Pi bridge before accepting generations")
@@ -376,12 +382,15 @@ def main() -> None:
             raise ValueError("select --policy, --provider, or --native-sticky")
         if args.provider and name != "fixed" or args.native_sticky and name != "native-sticky":
             raise ValueError("legacy routing flags conflict with --policy")
-        if args.initial_provider and name != "compaction-aware-placeholder":
-            raise ValueError("--initial-provider is only for the adaptive placeholder")
+        if args.initial_provider and name not in ("compaction-aware", "compaction-aware-placeholder"):
+            raise ValueError("--initial-provider is only for adaptive routing")
+        if args.adaptive_config and name != "compaction-aware":
+            raise ValueError("--adaptive-config is only for compaction-aware routing")
         if args.pricing_manifest and name != "request-price":
             raise ValueError("--pricing-manifest is only for request-price routing")
         provider = args.provider
         manifest_hash = None
+        adaptive_config_hash = None
         if name == "fixed":
             if not provider:
                 raise ValueError("fixed routing requires --provider")
@@ -393,11 +402,19 @@ def main() -> None:
                 raise ValueError("request-price requires --pricing-manifest")
             policy = RequestPricePolicy(load_request_prices(args.pricing_manifest, args.model), args.expected_output_tokens)
             manifest_hash = hashlib.sha256(args.pricing_manifest.read_bytes()).hexdigest()
-        else:
+        elif name == "compaction-aware-placeholder":
             provider = args.initial_provider
             if not provider:
                 raise ValueError("adaptive placeholder requires --initial-provider")
             policy = CompactionAwarePlaceholder()
+        else:
+            provider = args.initial_provider
+            if not provider or not args.adaptive_config:
+                raise ValueError("compaction-aware routing requires --initial-provider and --adaptive-config")
+            policy = load_compaction_aware_policy(args.adaptive_config, args.model)
+            if provider != policy.from_provider:
+                raise ValueError("--initial-provider must match adaptive config from_provider")
+            adaptive_config_hash = hashlib.sha256(args.adaptive_config.read_bytes()).hexdigest()
     except (ValueError, OSError, KeyError, TypeError, ArithmeticError) as exc:
         parser.error(str(exc))
     client = OpenRouterClient(key, timeout_s=args.timeout_seconds)
@@ -411,6 +428,7 @@ def main() -> None:
                               requested_provider=provider, policy=policy.name, port=server.server_port,
                               require_compaction_events=server.compaction.required,
                               pricing_manifest_sha256=manifest_hash,
+                              adaptive_config_sha256=adaptive_config_hash,
                               expected_output_tokens=args.expected_output_tokens if name == "request-price" else None,
                               prices={slug: {"input": str(p.input), "output": str(p.output), "request": str(p.request)}
                                       for slug, p in policy.prices.items()} if isinstance(policy, RequestPricePolicy) else None)

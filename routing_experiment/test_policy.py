@@ -6,11 +6,62 @@ import unittest
 from decimal import Decimal
 from pathlib import Path
 
-from .policy import (CompactionAwarePlaceholder, FixedPolicy, NativeStickyPolicy, RequestInfo,
-                     RequestPricePolicy, RequestPrices, RoutingState, load_request_prices)
+from .policy import (CompactionAwarePlaceholder, CompactionAwarePolicy, FixedPolicy,
+                     NativeStickyPolicy, RemainingTokens, RequestInfo, RequestPricePolicy,
+                     RequestPrices, RoutingState, TokenPrices, load_compaction_aware_policy,
+                     load_request_prices)
 
 
 class PolicyTests(unittest.TestCase):
+    def test_compaction_aware_switches_only_when_boundary_savings_exceed_margin(self):
+        policy = CompactionAwarePolicy(
+            "alpha", "beta", RemainingTokens(100, 0, 0, 10),
+            RemainingTokens(200, 0, 0, 10),
+            {"alpha": TokenPrices(Decimal("0.01"), Decimal("0.001"), Decimal("0.01"), Decimal("0.01")),
+             "beta": TokenPrices(Decimal("0.001"), Decimal("0.0001"), Decimal("0.001"), Decimal("0.001"))},
+            Decimal("0.10"))
+        state = RoutingState("alpha")
+        self.assertEqual(policy.choose(RequestInfo({}), state).provider, "alpha")
+        self.assertEqual(policy.choose(RequestInfo({}, kind="compaction"), state).provider, "alpha")
+        decision = policy.choose(RequestInfo({}, first_post_compaction=True), state)
+        self.assertEqual(decision.provider, "beta")
+        self.assertEqual(decision.reason, "switch_after_compaction")
+        self.assertEqual(Decimal(decision.estimates["stay_cost_usd"]), Decimal("1.10"))
+        self.assertEqual(Decimal(decision.estimates["switch_cost_usd"]), Decimal("0.210"))
+        self.assertTrue(decision.implemented)
+        self.assertEqual(policy.choose(RequestInfo({}, first_post_compaction=True),
+                                       RoutingState("beta")).provider, "beta")
+        tied = CompactionAwarePolicy(policy.from_provider, policy.to_provider,
+                                     policy.stay_tokens, policy.switch_tokens, policy.prices,
+                                     Decimal("0.890"))
+        self.assertEqual(tied.choose(RequestInfo({}, first_post_compaction=True), state).provider, "alpha")
+        with self.assertRaises(ValueError):
+            policy.choose(RequestInfo({}), RoutingState(None))
+
+    def test_compaction_aware_config_rejects_missing_or_invalid_forecasts(self):
+        config = {"model": "same/model", "from_provider": "alpha", "to_provider": "beta",
+                  "margin_usd": "0.01",
+                  "stay_tokens": {"uncached_input": 100, "cached_read": 0, "cache_write": 0, "output": 10},
+                  "switch_tokens": {"uncached_input": 200, "cached_read": 0, "cache_write": 0, "output": 10},
+                  "prices": {tag: {"uncached_input": "0.01", "cached_read": "0.001",
+                                   "cache_write": "0.01", "output": "0.01"}
+                             for tag in ("alpha", "beta")}}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "adaptive.json"
+            path.write_text(json.dumps(config))
+            self.assertEqual(load_compaction_aware_policy(path, "same/model").from_provider, "alpha")
+            with self.assertRaises(ValueError):
+                load_compaction_aware_policy(path, "wrong/model")
+            config["switch_tokens"]["cached_read"] = -1
+            path.write_text(json.dumps(config))
+            with self.assertRaises(ValueError):
+                load_compaction_aware_policy(path, "same/model")
+            config["switch_tokens"]["cached_read"] = 0
+            config["prices"]["beta"]["output"] = "NaN"
+            path.write_text(json.dumps(config))
+            with self.assertRaises(ValueError):
+                load_compaction_aware_policy(path, "same/model")
+
     def test_fixed_sticky_and_placeholder_at_every_phase(self):
         state = RoutingState("alpha")
         for info in (RequestInfo({}), RequestInfo({}, kind="compaction", compaction_id="c1"),
