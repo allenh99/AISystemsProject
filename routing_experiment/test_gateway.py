@@ -15,8 +15,8 @@ from unittest.mock import Mock
 from .gateway import GatewayHandler, GatewayServer, StreamObserver
 from .openrouter import OpenRouterClient
 from .telemetry import Journal
-from .policy import (CompactionAwarePlaceholder, CompactionAwarePolicy, RemainingTokens,
-                     RequestPricePolicy, RequestPrices, RoutingDecision, TokenPrices)
+from .policy import (AdaptiveForecast, CompactionAwarePlaceholder, CompactionAwarePolicy,
+                     RequestPricePolicy, RequestPrices, RoutingDecision, TokenPrices, TurnForecast)
 from .test_compaction import event, phase_headers
 
 
@@ -193,8 +193,9 @@ class GatewayTests(unittest.TestCase):
 
     def test_compaction_aware_policy_requires_bridge_and_switches_at_boundary(self):
         policy = CompactionAwarePolicy(
-            "alpha", "beta", RemainingTokens(100, 0, 0, 10),
-            RemainingTokens(200, 0, 0, 10),
+            "alpha", "beta",
+            AdaptiveForecast(Decimal("1"), (TurnForecast(0, 10, Decimal(0), Decimal(0),
+                                                        Decimal(0), Decimal(0)),)),
             {"alpha": TokenPrices(Decimal("0.01"), Decimal("0"), Decimal("0"), Decimal("0.01")),
              "beta": TokenPrices(Decimal("0.001"), Decimal("0"), Decimal("0"), Decimal("0.001"))},
             Decimal("0.10"))
@@ -207,23 +208,60 @@ class GatewayTests(unittest.TestCase):
             self.complete(gateway, phase_headers())
             self.post_event(gateway, event("started"))
             self.complete(gateway, phase_headers("compaction", "c1"))
-            self.post_event(gateway, event("succeeded"))
+            self.post_event(gateway, event("succeeded", estimated_tokens_after=123))
             self.complete(gateway, phase_headers())
+            self.complete(gateway, phase_headers())
+            self.assertTrue(gateway.adaptive_decision_made)
+            self.post_event(gateway, event("started", "c2"))
+            self.complete(gateway, phase_headers("compaction", "c2"))
+            self.post_event(gateway, event("succeeded", "c2"))
             self.complete(gateway, phase_headers())
             self.post_event(gateway, event("bridge_ready"))
             decisions = [row for row in (json.loads(line) for line in path.read_text().splitlines())
                          if row["event"] == "routing_decision"]
             self.assertEqual([call[0]["provider"]["order"] for call in upstream.calls],
-                             [["alpha"], ["alpha"], ["beta"], ["beta"]])
+                             [["alpha"], ["alpha"], ["beta"], ["beta"], ["beta"], ["beta"]])
             self.assertEqual([row["first_post_compaction"] for row in decisions],
-                             [False, False, True, False])
+                             [False, False, True, False, False, True])
             self.assertEqual(decisions[2]["policy"], "compaction_aware")
             self.assertEqual(decisions[2]["reason"], "switch_after_compaction")
             self.assertEqual(decisions[2]["estimates"]["margin_usd"], "0.10")
+            self.assertGreater(decisions[2]["estimates"]["prompt_size_bytes"], 0)
+            self.assertEqual(decisions[2]["estimates"]["pi_estimated_tokens_after"], 123)
+            self.assertEqual(decisions[5]["reason"], "adaptive_decision_already_made")
             self.assertTrue(all(row["implemented"] for row in decisions))
         with self.assertRaisesRegex(ValueError, "initial provider"):
             with running_gateway(provider="beta", policy=policy):
                 pass
+
+    def test_compaction_aware_stay_decision_is_not_revisited(self):
+        policy = CompactionAwarePolicy(
+            "alpha", "beta",
+            AdaptiveForecast(Decimal("1"), (TurnForecast(0, 0, Decimal("0.5"), Decimal(0),
+                                                        Decimal(0), Decimal(0)),)),
+            {"alpha": TokenPrices(Decimal("0.01"), Decimal("0.001"), Decimal(0), Decimal(0)),
+             "beta": TokenPrices(Decimal("0.005"), Decimal(0), Decimal(0), Decimal(0))},
+            Decimal("0.5"))
+        with running_gateway(policy=policy) as (gateway, upstream, path):
+            self.post_event(gateway, event("bridge_ready"))
+            self.post_event(gateway, event("started"))
+            self.complete(gateway, phase_headers("compaction", "c1"))
+            self.post_event(gateway, event("succeeded"))
+            self.complete(gateway, phase_headers())
+            self.assertTrue(gateway.adaptive_decision_made)
+            self.post_event(gateway, event("started", "c2"))
+            self.complete(gateway, phase_headers("compaction", "c2"))
+            self.post_event(gateway, event("succeeded", "c2"))
+            body = {"model": "same/model", "messages": [{"role": "user", "content": "x" * 2000}], "stream": True}
+            client, response = request(gateway, body, headers=phase_headers())
+            self.assertEqual(response.read(), STREAM)
+            client.close()
+            self.post_event(gateway, event("bridge_ready"))
+            decisions = [row for row in (json.loads(line) for line in path.read_text().splitlines())
+                         if row["event"] == "routing_decision"]
+            self.assertEqual(decisions[1]["reason"], "savings_below_margin")
+            self.assertEqual(decisions[-1]["reason"], "adaptive_decision_already_made")
+            self.assertTrue(all(call[0]["provider"]["order"] == ["alpha"] for call in upstream.calls))
 
     def test_missed_compaction_end_rejects_request_before_upstream(self):
         with running_gateway(require_events=True) as (gateway, upstream, path):

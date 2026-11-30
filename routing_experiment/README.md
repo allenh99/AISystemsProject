@@ -298,11 +298,29 @@ python3 -m routing_experiment.gateway \
 ```
 
 The compaction-aware policy reads a separate JSON file frozen before the task
-run. `stay_tokens` and `switch_tokens` are totals over the remaining calls;
-the switch forecast must include B's first cold request and any cache-write
-premium. The `margin_usd` should come from pilot forecast error. The fields
-below show the schema; the values are illustrative and must be calibrated
-before an experiment:
+run. At the first post-compaction agent request, it measures the exact UTF-8
+byte size of the request's messages, tools, and response format. It multiplies
+that size by the pre-registered `tokens_per_byte` ratio and rounds up to
+estimate the first prompt's tokens. The provider's actual input-token count
+arrives only after routing, so the decision cannot use it. Pi's post-compaction
+token estimate is logged for comparison but does not replace the request-size
+estimate.
+
+Each `turns` entry forecasts a future call relative to that first prompt.
+`input_delta_tokens` is the pre-registered change in prompt size; output and
+stay/switch cache fractions are also frozen before the run. The first entry
+must have delta zero. Later deltas may be negative; if one would produce a
+negative prompt estimate, the policy stays on A and logs `forecast_out_of_range`.
+Cache-read and cache-write fractions for each route must
+sum to at most one; the remainder is uncached input. A switch forecast should
+reflect B's cold first call and any cache-write premium. `margin_usd` should
+come from pilot forecast error. The fields below show the schema; the values
+are illustrative and must be calibrated before an experiment:
+
+`cache_write` is the full per-token charge for the write bucket, not an
+increment added to `uncached_input`. Convert an incremental write premium to
+a full write rate before placing it in this config. The `request` price is
+charged once per forecast turn.
 
 ```json
 {
@@ -310,11 +328,18 @@ before an experiment:
   "from_provider": "EXACT_A",
   "to_provider": "EXACT_B",
   "margin_usd": "0.001",
-  "stay_tokens": {"uncached_input": 1000, "cached_read": 2000, "cache_write": 0, "output": 300},
-  "switch_tokens": {"uncached_input": 3000, "cached_read": 0, "cache_write": 1000, "output": 300},
+  "tokens_per_byte": "0.25",
+  "turns": [
+    {"input_delta_tokens": 0, "output_tokens": 150,
+     "stay_cached_fraction": "0.3", "stay_cache_write_fraction": "0",
+     "switch_cached_fraction": "0", "switch_cache_write_fraction": "0.2"},
+    {"input_delta_tokens": 400, "output_tokens": 150,
+     "stay_cached_fraction": "0.5", "stay_cache_write_fraction": "0",
+     "switch_cached_fraction": "0.4", "switch_cache_write_fraction": "0"}
+  ],
   "prices": {
-    "EXACT_A": {"uncached_input": "0.000001", "cached_read": "0.0000001", "cache_write": "0.000001", "output": "0.000002"},
-    "EXACT_B": {"uncached_input": "0.0000008", "cached_read": "0.00000008", "cache_write": "0.0000008", "output": "0.0000015"}
+    "EXACT_A": {"uncached_input": "0.000001", "cached_read": "0.0000001", "cache_write": "0.000001", "output": "0.000002", "request": "0"},
+    "EXACT_B": {"uncached_input": "0.0000008", "cached_read": "0.00000008", "cache_write": "0.0000008", "output": "0.0000015", "request": "0"}
   }
 }
 ```
@@ -328,15 +353,16 @@ python3 -m routing_experiment.gateway \
   --run-id task1-adaptive-01 --journal results/task1-adaptive-01.jsonl
 ```
 
-It rejects a model or initial-provider mismatch,
-missing token/price fields, negative token forecasts, and nonfinite or negative
-prices or margin. The gateway requires the Pi bridge, pins all summary and
-ordinary requests to the current provider, and considers a switch only at a
-successful compaction boundary. If it switches to B, it stays there on later
-turns. Each boundary decision logs estimated stay/switch costs and the margin;
-the startup journal records the config SHA-256. The configured forecast is
-reused at later boundaries while still on A, so calibrate it for that use or
-limit the experiment to one compaction. Actual cost still comes from billing.
+It rejects a model or initial-provider mismatch, missing or invalid forecasts,
+and nonfinite or negative prices or margin. The gateway requires the Pi bridge
+and pins summary calls to the current provider. It considers a switch only at
+the first successful compaction boundary, then keeps the selected provider for
+the rest of the run. The decision journal records the measured byte count,
+token estimate, projected stay/switch token buckets and costs, margin, and
+chosen route; the startup journal records the config SHA-256. Actual cost
+still comes from billing. If prompt sizing fails, it stays on A and records
+`prompt_size_unavailable`; missing required prices reject the config at startup.
+No latency term is included in this version.
 
 To run the adaptive placeholder, start the gateway in one terminal:
 

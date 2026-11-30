@@ -125,10 +125,13 @@ request's output cap. It includes input/output prices and the request fee.
 This is an approximation for text workloads with flat prices, not measured
 token usage. Its predictions never replace billed charges in the analysis.
 
-`CompactionAwarePolicy.choose()` inspects `request.first_post_compaction` and
-switches only when forecast savings exceed a pre-registered margin. Its frozen
-config includes route-specific remaining-token forecasts, including the
-alternative's cold first request, and provider token prices. The placeholder
+`CompactionAwarePolicy.choose()` inspects the first post-compaction request,
+estimates its input tokens from its measured serialized byte size and a frozen
+calibration ratio, then applies per-turn growth, output, and cache forecasts.
+It switches only when projected savings exceed a pre-registered margin. The
+gateway marks the decision as made so later compactions cannot trigger another
+switch. Provider token prices and the alternative's cold first request are in
+the frozen config. The placeholder
 remains available separately; it always retains `state.current_provider` and
 records `implemented=false`. Placeholder runs must not be presented as results
 from the adaptive algorithm.

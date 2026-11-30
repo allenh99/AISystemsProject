@@ -6,45 +6,75 @@ import unittest
 from decimal import Decimal
 from pathlib import Path
 
-from .policy import (CompactionAwarePlaceholder, CompactionAwarePolicy, FixedPolicy,
-                     NativeStickyPolicy, RemainingTokens, RequestInfo, RequestPricePolicy,
-                     RequestPrices, RoutingState, TokenPrices, load_compaction_aware_policy,
-                     load_request_prices)
+from .policy import (AdaptiveForecast, CompactionAwarePlaceholder, CompactionAwarePolicy,
+                     FixedPolicy, NativeStickyPolicy, RemainingTokens, RequestInfo,
+                     RequestPricePolicy, RequestPrices, RoutingState, TokenPrices,
+                     TurnForecast, load_compaction_aware_policy, load_request_prices,
+                     serialized_context_bytes)
 
 
 class PolicyTests(unittest.TestCase):
     def test_compaction_aware_switches_only_when_boundary_savings_exceed_margin(self):
         policy = CompactionAwarePolicy(
-            "alpha", "beta", RemainingTokens(100, 0, 0, 10),
-            RemainingTokens(200, 0, 0, 10),
-            {"alpha": TokenPrices(Decimal("0.01"), Decimal("0.001"), Decimal("0.01"), Decimal("0.01")),
-             "beta": TokenPrices(Decimal("0.001"), Decimal("0.0001"), Decimal("0.001"), Decimal("0.001"))},
-            Decimal("0.10"))
+            "alpha", "beta",
+            AdaptiveForecast(Decimal("1"), (TurnForecast(0, 0, Decimal("0.5"), Decimal(0),
+                                                        Decimal(0), Decimal(0)),)),
+            {"alpha": TokenPrices(Decimal("0.01"), Decimal("0.001"), Decimal(0), Decimal(0)),
+             "beta": TokenPrices(Decimal("0.005"), Decimal("0.001"), Decimal(0), Decimal(0))},
+            Decimal("0.5"))
         state = RoutingState("alpha")
         self.assertEqual(policy.choose(RequestInfo({}), state).provider, "alpha")
         self.assertEqual(policy.choose(RequestInfo({}, kind="compaction"), state).provider, "alpha")
-        decision = policy.choose(RequestInfo({}, first_post_compaction=True), state)
+        short = RequestInfo({"messages": [{"role": "user", "content": "hi"}]}, first_post_compaction=True)
+        self.assertEqual(policy.choose(short, state).provider, "alpha")
+        long = RequestInfo({"messages": [{"role": "user", "content": "x" * 2000}]}, first_post_compaction=True)
+        decision = policy.choose(long, state)
         self.assertEqual(decision.provider, "beta")
         self.assertEqual(decision.reason, "switch_after_compaction")
-        self.assertEqual(Decimal(decision.estimates["stay_cost_usd"]), Decimal("1.10"))
-        self.assertEqual(Decimal(decision.estimates["switch_cost_usd"]), Decimal("0.210"))
+        self.assertEqual(decision.estimates["prompt_size_bytes"], serialized_context_bytes(long.body))
+        self.assertEqual(decision.estimates["estimated_first_prompt_tokens"],
+                         serialized_context_bytes(long.body))
+        self.assertEqual(decision.estimates["remaining_turns"], 1)
         self.assertTrue(decision.implemented)
-        self.assertEqual(policy.choose(RequestInfo({}, first_post_compaction=True),
-                                       RoutingState("beta")).provider, "beta")
-        tied = CompactionAwarePolicy(policy.from_provider, policy.to_provider,
-                                     policy.stay_tokens, policy.switch_tokens, policy.prices,
-                                     Decimal("0.890"))
-        self.assertEqual(tied.choose(RequestInfo({}, first_post_compaction=True), state).provider, "alpha")
+        self.assertEqual(policy.choose(long, RoutingState("beta")).provider, "beta")
+        self.assertEqual(policy.choose(long, RoutingState("alpha", adaptive_decision_made=True)).reason,
+                         "adaptive_decision_already_made")
+        unavailable = policy.choose(RequestInfo({"messages": [{"content": "\ud800"}]},
+                                                first_post_compaction=True), state)
+        self.assertEqual((unavailable.provider, unavailable.reason),
+                         ("alpha", "prompt_size_unavailable"))
+        out_of_range = CompactionAwarePolicy(
+            "alpha", "beta", AdaptiveForecast(Decimal("1"), (
+                policy.forecast.turns[0], TurnForecast(-1000, 0, Decimal(0), Decimal(0),
+                                                      Decimal(0), Decimal(0)))),
+            policy.prices, policy.margin_usd).choose(short, state)
+        self.assertEqual((out_of_range.provider, out_of_range.reason),
+                         ("alpha", "forecast_out_of_range"))
         with self.assertRaises(ValueError):
             policy.choose(RequestInfo({}), RoutingState(None))
+
+    def test_forecast_partitions_cache_and_honors_output_cap(self):
+        forecast = AdaptiveForecast(Decimal("0.5"), (
+            TurnForecast(0, 10, Decimal("0.25"), Decimal(0), Decimal(0), Decimal("0.5")),
+            TurnForecast(20, 15, Decimal("0.5"), Decimal("0.25"), Decimal("0.5"), Decimal(0)),
+        ))
+        self.assertEqual(forecast.estimate_first_prompt_tokens(201), 101)
+        self.assertEqual(forecast.remaining_tokens(100, switch=False, output_cap=12),
+                         RemainingTokens(105, 85, 30, 22, 2))
+        self.assertEqual(forecast.remaining_tokens(100, switch=True, output_cap=12),
+                         RemainingTokens(110, 60, 50, 22, 2))
+        with self.assertRaises(ValueError):
+            TurnForecast(0, 1, Decimal("0.6"), Decimal("0.5"), Decimal(0), Decimal(0))
 
     def test_compaction_aware_config_rejects_missing_or_invalid_forecasts(self):
         config = {"model": "same/model", "from_provider": "alpha", "to_provider": "beta",
                   "margin_usd": "0.01",
-                  "stay_tokens": {"uncached_input": 100, "cached_read": 0, "cache_write": 0, "output": 10},
-                  "switch_tokens": {"uncached_input": 200, "cached_read": 0, "cache_write": 0, "output": 10},
+                  "tokens_per_byte": "0.25",
+                  "turns": [{"input_delta_tokens": 0, "output_tokens": 10,
+                             "stay_cached_fraction": "0.25", "stay_cache_write_fraction": "0",
+                             "switch_cached_fraction": "0", "switch_cache_write_fraction": "0.5"}],
                   "prices": {tag: {"uncached_input": "0.01", "cached_read": "0.001",
-                                   "cache_write": "0.01", "output": "0.01"}
+                                   "cache_write": "0.01", "output": "0.01", "request": "0"}
                              for tag in ("alpha", "beta")}}
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "adaptive.json"
@@ -52,11 +82,11 @@ class PolicyTests(unittest.TestCase):
             self.assertEqual(load_compaction_aware_policy(path, "same/model").from_provider, "alpha")
             with self.assertRaises(ValueError):
                 load_compaction_aware_policy(path, "wrong/model")
-            config["switch_tokens"]["cached_read"] = -1
+            config["turns"][0]["switch_cached_fraction"] = "-0.1"
             path.write_text(json.dumps(config))
             with self.assertRaises(ValueError):
                 load_compaction_aware_policy(path, "same/model")
-            config["switch_tokens"]["cached_read"] = 0
+            config["turns"][0]["switch_cached_fraction"] = "0"
             config["prices"]["beta"]["output"] = "NaN"
             path.write_text(json.dumps(config))
             with self.assertRaises(ValueError):

@@ -108,13 +108,18 @@ class GatewayServer(ThreadingHTTPServer):
             raise ValueError("initial provider must match the adaptive policy config")
         self.compaction = CompactionTracker(run_id, required=require_compaction_events or
                                             adaptive)
+        self.adaptive_decision_made = False
         self.run_lock = threading.Lock()
         self.billing = ThreadPoolExecutor(max_workers=1, thread_name_prefix="billing")
         super().__init__(address, GatewayHandler)
 
     def route_request(self, body: dict[str, Any]) -> tuple[RoutingDecision, RequestInfo]:
         """Choose once per accepted request, then apply only routing fields."""
-        state = RoutingState(self.provider, self.compaction.active_id, self.compaction.pending_id)
+        pending_id = self.compaction.pending_id
+        pi_after = (self.compaction.history.get((pending_id, "succeeded"), {}).get("estimated_tokens_after")
+                    if pending_id else None)
+        state = RoutingState(self.provider, self.compaction.active_id, pending_id,
+                             self.adaptive_decision_made, pi_after)
         info = RequestInfo(body, kind="compaction" if state.active_compaction_id else "agent",
                            compaction_id=state.active_compaction_id or state.pending_boundary_id,
                            first_post_compaction=state.pending_boundary_id is not None)
@@ -125,6 +130,8 @@ class GatewayServer(ThreadingHTTPServer):
         else:
             body.pop("provider", None)
         self.provider = decision.provider
+        if isinstance(self.policy, CompactionAwarePolicy) and info.kind == "agent" and info.first_post_compaction:
+            self.adaptive_decision_made = True
         self.compaction.pending_id = None
         return decision, info
 

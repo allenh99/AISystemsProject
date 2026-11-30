@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
 from typing import Any, Mapping, Protocol
 
@@ -17,6 +17,8 @@ class RoutingState:
     current_provider: str | None
     active_compaction_id: str | None = None
     pending_boundary_id: str | None = None
+    adaptive_decision_made: bool = False
+    pi_estimated_tokens_after: int | None = None
 
 
 @dataclass(frozen=True)
@@ -96,8 +98,7 @@ class RequestPricePolicy:
     def choose(self, request: RequestInfo, state: RoutingState) -> RoutingDecision:
         # Same forecast for every endpoint of the same model; no future usage.
         # Byte proxy includes tool schemas. It is not a tokenizer measurement.
-        context = {k: request.body[k] for k in ("messages", "tools", "response_format") if k in request.body}
-        size = len(json.dumps(context, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        size = serialized_context_bytes(request.body)
         input_tokens = (size + 3) // 4
         output_tokens = self.expected_output_tokens
         for key in ("max_tokens", "max_completion_tokens"):
@@ -114,6 +115,12 @@ class RequestPricePolicy:
             "estimated_input_tokens": input_tokens, "expected_output_tokens": output_tokens,
             "estimated_costs_usd": {slug: str(cost) for slug, cost in costs.items()},
         })
+
+
+def serialized_context_bytes(body: Mapping[str, Any]) -> int:
+    """Exact UTF-8 size of prompt-bearing request fields, not provider tokens."""
+    context = {key: body[key] for key in ("messages", "tools", "response_format") if key in body}
+    return len(json.dumps(context, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
 
 
 def load_request_prices(path: Path, model: str) -> dict[str, RequestPrices]:
@@ -146,6 +153,7 @@ class TokenPrices:
     cached_read: Decimal
     cache_write: Decimal
     output: Decimal
+    request: Decimal = Decimal("0")
 
     def __post_init__(self) -> None:
         if any(not value.is_finite() or value < 0 for value in vars(self).values()):
@@ -160,6 +168,7 @@ class RemainingTokens:
     cached_read: int
     cache_write: int
     output: int
+    requests: int = 0
 
     def __post_init__(self) -> None:
         if any(type(value) is not int or value < 0 for value in vars(self).values()):
@@ -174,12 +183,67 @@ def estimate_remaining_cost(tokens: RemainingTokens, prices: TokenPrices) -> Dec
         + tokens.cached_read * prices.cached_read
         + tokens.cache_write * prices.cache_write
         + tokens.output * prices.output
+        + tokens.requests * prices.request
     )
 
 
 @dataclass(frozen=True)
+class TurnForecast:
+    """Frozen forecast for one remaining call relative to the live first prompt."""
+
+    input_delta_tokens: int
+    output_tokens: int
+    stay_cached_fraction: Decimal
+    stay_cache_write_fraction: Decimal
+    switch_cached_fraction: Decimal
+    switch_cache_write_fraction: Decimal
+
+    def __post_init__(self) -> None:
+        if type(self.input_delta_tokens) is not int or type(self.output_tokens) is not int or self.output_tokens < 0:
+            raise ValueError("turn token forecasts must be integers; output must be nonnegative")
+        for cached, written in ((self.stay_cached_fraction, self.stay_cache_write_fraction),
+                                (self.switch_cached_fraction, self.switch_cache_write_fraction)):
+            if any(not value.is_finite() or value < 0 or value > 1 for value in (cached, written)) or cached + written > 1:
+                raise ValueError("cache fractions must be finite, nonnegative, and sum to at most one")
+
+
+@dataclass(frozen=True)
+class AdaptiveForecast:
+    """Calibrated before a run; only the first prompt size is observed live."""
+
+    tokens_per_byte: Decimal
+    turns: tuple[TurnForecast, ...]
+
+    def __post_init__(self) -> None:
+        if not self.tokens_per_byte.is_finite() or self.tokens_per_byte <= 0:
+            raise ValueError("tokens_per_byte must be finite and positive")
+        if not self.turns or self.turns[0].input_delta_tokens != 0:
+            raise ValueError("forecast needs a first turn with zero input delta")
+
+    def estimate_first_prompt_tokens(self, size_bytes: int) -> int:
+        return int((size_bytes * self.tokens_per_byte).to_integral_value(rounding=ROUND_CEILING))
+
+    def remaining_tokens(self, first_prompt_tokens: int, *, switch: bool,
+                         output_cap: int | None = None) -> RemainingTokens:
+        uncached = cached = written = output = 0
+        for turn in self.turns:
+            prompt = first_prompt_tokens + turn.input_delta_tokens
+            if prompt < 0:
+                raise ValueError("forecasted prompt size is negative")
+            read_fraction = turn.switch_cached_fraction if switch else turn.stay_cached_fraction
+            write_fraction = turn.switch_cache_write_fraction if switch else turn.stay_cache_write_fraction
+            read = int(prompt * read_fraction)
+            write = int(prompt * write_fraction)
+            cached += read
+            written += write
+            uncached += prompt - read - write
+            output += min(turn.output_tokens, output_cap) if output_cap is not None else turn.output_tokens
+        return RemainingTokens(uncached, cached, written, output, len(self.turns))
+
+
+@dataclass(frozen=True)
 class CompactionAwarePolicy:
-    """Use frozen, route-specific remaining-cost forecasts at a compaction boundary.
+    """Anchor frozen per-turn forecasts to the live post-compaction request.
 
     The switch forecast must include the alternative's first cold request and
     any cache-write premium. No live usage or future task outcome enters choose().
@@ -187,8 +251,7 @@ class CompactionAwarePolicy:
 
     from_provider: str
     to_provider: str
-    stay_tokens: RemainingTokens
-    switch_tokens: RemainingTokens
+    forecast: AdaptiveForecast
     prices: Mapping[str, TokenPrices]
     margin_usd: Decimal
     name: str = field(default="compaction_aware", init=False)
@@ -207,17 +270,46 @@ class CompactionAwarePolicy:
         current = state.current_provider
         if current not in (self.from_provider, self.to_provider):
             raise ValueError("adaptive policy requires its configured initial provider")
+        if state.adaptive_decision_made:
+            return RoutingDecision(current, self.name, "adaptive_decision_already_made")
         if request.kind != "agent" or not request.first_post_compaction:
             return RoutingDecision(current, self.name, "stay_between_compactions")
         if current == self.to_provider:
             return RoutingDecision(current, self.name, "already_on_alternative")
 
-        stay = estimate_remaining_cost(self.stay_tokens, self.prices[self.from_provider])
-        switch = estimate_remaining_cost(self.switch_tokens, self.prices[self.to_provider])
+        try:
+            size_bytes = serialized_context_bytes(request.body)
+        except (TypeError, ValueError, UnicodeEncodeError):
+            return RoutingDecision(current, self.name, "prompt_size_unavailable", estimates={
+                "input_token_estimator": "ceil_serialized_context_bytes_times_calibrated_ratio"})
+        first_tokens = self.forecast.estimate_first_prompt_tokens(size_bytes)
+        output_cap = None
+        for key in ("max_tokens", "max_completion_tokens"):
+            if key in request.body:
+                cap = request.body[key]
+                if type(cap) is not int or cap < 0:
+                    raise ValueError("output cap must be a nonnegative integer")
+                output_cap = cap if output_cap is None else min(output_cap, cap)
+        try:
+            stay_tokens = self.forecast.remaining_tokens(first_tokens, switch=False, output_cap=output_cap)
+            switch_tokens = self.forecast.remaining_tokens(first_tokens, switch=True, output_cap=output_cap)
+        except ValueError:
+            return RoutingDecision(current, self.name, "forecast_out_of_range", estimates={
+                "prompt_size_bytes": size_bytes, "estimated_first_prompt_tokens": first_tokens})
+        stay = estimate_remaining_cost(stay_tokens, self.prices[self.from_provider])
+        switch = estimate_remaining_cost(switch_tokens, self.prices[self.to_provider])
         chosen = self.to_provider if stay - switch > self.margin_usd else current
         return RoutingDecision(chosen, self.name,
                                "switch_after_compaction" if chosen != current else "savings_below_margin",
-                               estimates={"stay_cost_usd": str(stay),
+                               estimates={"prompt_size_bytes": size_bytes,
+                                          "input_token_estimator": "ceil_serialized_context_bytes_times_calibrated_ratio",
+                                          "tokens_per_byte": str(self.forecast.tokens_per_byte),
+                                          "estimated_first_prompt_tokens": first_tokens,
+                                          "pi_estimated_tokens_after": state.pi_estimated_tokens_after,
+                                          "remaining_turns": len(self.forecast.turns),
+                                          "stay_tokens": vars(stay_tokens),
+                                          "switch_tokens": vars(switch_tokens),
+                                          "stay_cost_usd": str(stay),
                                           "switch_cost_usd": str(switch),
                                           "margin_usd": str(self.margin_usd)})
 
@@ -230,23 +322,25 @@ def load_compaction_aware_policy(path: Path, model: str) -> CompactionAwarePolic
     if config.get("model") != model:
         raise ValueError("adaptive config model differs from the gateway model")
 
-    def tokens(key: str) -> RemainingTokens:
-        values = config[key]
-        if not isinstance(values, dict):
-            raise ValueError(f"{key} must be an object")
-        return RemainingTokens(*(values[field] for field in
-                                 ("uncached_input", "cached_read", "cache_write", "output")))
+    turns = config["turns"]
+    if not isinstance(turns, list):
+        raise ValueError("turns must be an array")
+    forecast = AdaptiveForecast(Decimal(str(config["tokens_per_byte"])), tuple(
+        TurnForecast(turn["input_delta_tokens"], turn["output_tokens"],
+                     *(Decimal(str(turn[field])) for field in
+                       ("stay_cached_fraction", "stay_cache_write_fraction",
+                        "switch_cached_fraction", "switch_cache_write_fraction")))
+        for turn in turns))
 
     def prices(tag: str) -> TokenPrices:
         values = config["prices"][tag]
         if not isinstance(values, dict):
             raise ValueError(f"prices for {tag} must be an object")
         return TokenPrices(*(Decimal(str(values[field])) for field in
-                             ("uncached_input", "cached_read", "cache_write", "output")))
+                             ("uncached_input", "cached_read", "cache_write", "output", "request")))
 
     from_provider, to_provider = config["from_provider"], config["to_provider"]
-    return CompactionAwarePolicy(from_provider, to_provider,
-                                 tokens("stay_tokens"), tokens("switch_tokens"),
+    return CompactionAwarePolicy(from_provider, to_provider, forecast,
                                  {tag: prices(tag) for tag in (from_provider, to_provider)},
                                  Decimal(str(config["margin_usd"])))
 
