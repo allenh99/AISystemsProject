@@ -1,0 +1,16 @@
+{
+  "id": "exercism_structures",
+  "seed": "seed",
+  "prompt": "Solve every exercise listed in TASKS.md, in order. For each exercise, read its instructions file and its test file, one file per read call, then implement the module. Run that exercise's tests (python3 -m unittest <module>_test) and fix it until they pass before moving on. Do not modify any *_test.py file. When all are done, run every test with: python3 -m unittest discover -s . -p '*_test.py'",
+  "check": [
+    "python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    ".",
+    "-p",
+    "*_test.py",
+    "-q"
+  ]
+}

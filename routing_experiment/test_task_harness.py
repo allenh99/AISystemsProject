@@ -50,6 +50,24 @@ class TaskHarnessTests(unittest.TestCase):
         index = (task.seed / "PROJECT_CONTEXT.md").read_text()
         self.assertTrue(all(f"context/{p.name}" in index for p in history))
 
+    def test_longer_tasks_fail_on_seed_and_pass_with_reference_solution(self) -> None:
+        # solution/ sits beside seed/, so it is never copied into the agent's workspace.
+        threshold = TaskRunConfig("m").context_window - TaskRunConfig("m").reserve_tokens
+        # The exercism_* tasks bundle four public Exercism exercises each (MIT; see SOURCE.json).
+        for task_id in ("ledger_multi_fix", "events_feature", "exercism_parsing",
+                        "exercism_structures", "exercism_games"):
+            with self.subTest(task=task_id):
+                task = TaskSpec.load(DEFAULT_TASK.parent.parent / task_id / "task.json")
+                verify_task_starts_failing(task)
+                for path in task.seed.rglob("*"):
+                    if path.is_file():  # no single read may come near the compaction threshold
+                        self.assertLess(path.stat().st_size / 4, threshold / 2, path.name)
+                with tempfile.TemporaryDirectory() as tmp:
+                    work = Path(tmp) / "work"
+                    shutil.copytree(task.seed, work)
+                    shutil.copytree(task.spec_path.parent / "solution", work, dirs_exist_ok=True)
+                    self.assertTrue(check_task(task, work, 30)["passed"])
+
     def test_pi_default_settings_and_gateway_key_isolation(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
