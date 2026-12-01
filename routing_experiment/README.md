@@ -336,43 +336,32 @@ must have delta zero. Later deltas may be negative; if one would produce a
 negative prompt estimate, the policy stays on A and logs `forecast_out_of_range`.
 Cache-read and cache-write fractions for each route must
 sum to at most one; the remainder is uncached input. A switch forecast should
-reflect B's cold first call and any cache-write premium. `margin_usd` should
-come from pilot forecast error. The fields below show the schema; the values
-are illustrative and must be calibrated before an experiment:
+reflect B's cold first call and any cache-write premium.
 
 `cache_write` is the full per-token charge for the write bucket, not an
 increment added to `uncached_input`. Convert an incremental write premium to
 a full write rate before placing it in this config. The `request` price is
 charged once per forecast turn.
 
-```json
-{
-  "model": "AUTHOR/MODEL",
-  "from_provider": "EXACT_A",
-  "to_provider": "EXACT_B",
-  "margin_usd": "0.001",
-  "tokens_per_byte": "0.25",
-  "turns": [
-    {"input_delta_tokens": 0, "output_tokens": 150,
-     "stay_cached_fraction": "0.3", "stay_cache_write_fraction": "0",
-     "switch_cached_fraction": "0", "switch_cache_write_fraction": "0.2"},
-    {"input_delta_tokens": 400, "output_tokens": 150,
-     "stay_cached_fraction": "0.5", "stay_cache_write_fraction": "0",
-     "switch_cached_fraction": "0.4", "switch_cache_write_fraction": "0"}
-  ],
-  "prices": {
-    "EXACT_A": {"uncached_input": "0.000001", "cached_read": "0.0000001", "cache_write": "0.000001", "output": "0.000002", "request": "0"},
-    "EXACT_B": {"uncached_input": "0.0000008", "cached_read": "0.00000008", "cache_write": "0.0000008", "output": "0.0000015", "request": "0"}
-  }
-}
-```
+The [primary config for `config_limit`](task_cases/config_limit/adaptive.primary.json)
+is a runnable starting point. Its inputs are provisional until the coding-task
+calibration is complete.
 
-Start the gateway with:
+| Input | Source |
+| --- | --- |
+| Model, endpoint tags, input/output/cache-read prices | [Saved feasibility snapshot](../results/feasibility-05/manifest.json), captured 2026-11-29 UTC. The snapshot has no request fee or cache-write rate. The config assumes zero request fee and uses the uncached rate for writes as a placeholder because both forecast write fractions are zero. |
+| One remaining call, 70 output tokens, 64.6% stay cache reads | The local `calibration-01` A attempt recorded one post-compaction call with 1,536 cached tokens out of 2,378. A later Pi runtime error invalidated the attempt for calibration. |
+| Zero first-call switch cache reads and zero writes | Median across the three matched B switch calls and observed zero writes in both post-compaction arms. [Phase 1 summary](../results/phase1-01/summary.json) |
+| 0.25 tokens per byte | Starter heuristic of four bytes per token. Calibrate it from paired request byte counts and provider prompt tokens. |
+| $0.00008 minimum savings | The largest absolute deviation from the median Phase 1 post-compaction switch penalty was $0.000071911, rounded up to $0.00008. This is a provisional threshold based on observed spread. Use held-out forecast error once valid paired pilot data are available. |
+
+Start the gateway from the repository root with this config.
 
 ```sh
 python3 -m routing_experiment.gateway \
-  --model AUTHOR/MODEL --policy compaction-aware \
-  --initial-provider EXACT_A --adaptive-config PATH \
+  --model deepseek/deepseek-v4.1-flash-1017 --policy compaction-aware \
+  --initial-provider deepinfra/fp8/flex \
+  --adaptive-config routing_experiment/task_cases/config_limit/adaptive.primary.json \
   --run-id task1-adaptive-01 --journal results/task1-adaptive-01.jsonl
 ```
 
