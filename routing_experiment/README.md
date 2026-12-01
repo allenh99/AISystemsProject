@@ -693,6 +693,47 @@ the four-exercise tasks, so allow more requests (for example
 `--max-requests 120`), and use `--context-window 32768` to get compactions
 that are rarer and larger.
 
+## Pipelines and feasibility reconciliation
+
+`pipeline.py` chains calibration, config derivation and a policy comparison
+into one command (the orchestration behind the overnight run and Tests A/B).
+It is a dry run by default and prints the planned commands and budget. With
+`--execute` it runs each step from the repo root, skips steps whose output
+already exists (rerun the same command to resume after a stop), stops if
+calibration lacks a valid run on both providers, and refuses to start if the
+step caps exceed `--total-cap`. With the timing control in `--policies`, it
+derives the switch point from calibration (`--switch-rule late|half`) unless
+`--switch-after` is given. See the module docstring for a full example.
+
+`reconcile_feasibility.py` turns a feasibility run into the
+`summary-reconciled.json` that calibration and comparisons require. It only
+does read-only billing lookups, and retries for up to `--max-wait` seconds
+because OpenRouter's billing records lag a few minutes:
+`python3 -m routing_experiment.reconcile_feasibility results/feasibility-11 --env-file .env`.
+
+## Running on another machine (for example a Mac mini)
+
+Everything except the API key and raw run data travels through git. The
+harness is standard-library Python; the agent is the Pi CLI.
+
+1. Install Python 3.13 and Node 22, then the Pi version these results used:
+   `npm install -g @earendil-works/pi-coding-agent@1.6.0` (check with `pi --version`).
+2. Clone the branch: `git clone -b routing-baselines https://github.com/allenh99/AISystemsProject.git`.
+3. Copy `.env` (one line, `OPENROUTER_API_KEY=...`) into the repo root by hand,
+   for example with AirDrop or a password manager. It is gitignored; never commit it.
+4. Check the install offline (no requests, about 10 seconds):
+   `python3 -m unittest discover -s routing_experiment -t .`
+5. Dry-run first, then add `--execute`. Keep long runs alive across sleep and
+   disconnects: start a `tmux` session, and run the pipeline under
+   `caffeinate -i` so the Mac does not sleep mid-run.
+
+Only summaries and manifests are committed. Raw journals, Pi sessions and
+logs stay on the machine that ran them; copy `results/` with `rsync` if you
+need them elsewhere. Pi's bash tool is not sandboxed, so the agent could read
+files outside its workspace (including hidden tests); comparison rows count
+such references in `outside_access_mentions`. Running the agent in a container
+would prevent it rather than detect it.
+
 ## Compaction strategy x model matrix (`compaction_matrix.py`)
 
 This answers: *for two arbitrary models, which Pi compaction strategy preserves
