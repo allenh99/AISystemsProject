@@ -19,6 +19,7 @@ from .policy import (AdaptiveForecast, CompactionAwarePlaceholder, CompactionAwa
                      NativeStickyPolicy, RecentLatencyPolicy, RequestPricePolicy, RequestPrices,
                      RoutingDecision, TokenPrices, TurnForecast)
 from .test_compaction import event, phase_headers
+from .task_harness import RequestLimitPolicy
 
 
 def sse(event):
@@ -247,6 +248,17 @@ class GatewayTests(unittest.TestCase):
             {"alpha": TokenPrices(Decimal("0.01"), Decimal("0.001"), Decimal(0), Decimal(0)),
              "beta": TokenPrices(Decimal("0.005"), Decimal(0), Decimal(0), Decimal(0))},
             Decimal("0.5"))
+        # The task harness wraps every policy in RequestLimitPolicy; the gateway must still
+        # recognize the compaction-aware policy so its decide-once rule applies.
+        for wrapped in (False, True):
+            with self.subTest(wrapped=wrapped):
+                self._check_stay_decision_is_not_revisited(
+                    RequestLimitPolicy(policy, 50) if wrapped else policy)
+        with self.assertRaisesRegex(ValueError, "initial provider"):
+            with running_gateway(provider="beta", policy=RequestLimitPolicy(policy, 50)):
+                pass
+
+    def _check_stay_decision_is_not_revisited(self, policy):
         with running_gateway(policy=policy) as (gateway, upstream, path):
             self.post_event(gateway, event("bridge_ready"))
             self.post_event(gateway, event("started"))

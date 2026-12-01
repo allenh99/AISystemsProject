@@ -583,7 +583,16 @@ checker, and joins gateway calls to resolved OpenRouter charges. The first
 fixture, `task_cases/config_limit`, asks Pi to fix configuration precedence and
 preserve zero as a valid limit. Its test fails on the seed and passes after the
 fix. `PROJECT_CONTEXT.md` contains synthetic history long enough to exercise
-automatic compaction. Every attempt uses Pi's native `pi-default` compaction
+automatic compaction. That first fixture failed calibration (`calibration-01`):
+the agent read all of `PROJECT_CONTEXT.md` in one tool call, about 13k tokens.
+Pi compacted mid-turn but kept that in-progress read, so the post-compaction
+prompt was 16,351 of 16,384 tokens and the model stopped after one output token.
+`task_cases/config_limit_split` has the same code, tests, and fix, but splits
+about 7k tokens of history into five files of about 1.4k tokens each, listed in
+`PROJECT_CONTEXT.md`, and asks for one file per read call. No single read can
+fill the window, and compaction triggers between reads. Pass it with
+`--task routing_experiment/task_cases/config_limit_split/task.json`.
+Every attempt uses Pi's native `pi-default` compaction
 with `keepRecentTokens=0`, the same model and tools, and a fresh workspace.
 
 `calibration.py` runs that task once on each fixed provider by default. It

@@ -88,6 +88,15 @@ class StreamObserver:
             raise ValueError("upstream SSE event exceeds observation limit")
 
 
+def unwrap_policy(policy: RoutingPolicy) -> RoutingPolicy:
+    """Follow `wrapped` links so type-based gateway rules see the real policy."""
+    seen = set()
+    while hasattr(policy, "wrapped") and id(policy) not in seen:
+        seen.add(id(policy))
+        policy = policy.wrapped
+    return policy
+
+
 class GatewayServer(ThreadingHTTPServer):
     daemon_threads = False
     block_on_close = True
@@ -102,10 +111,12 @@ class GatewayServer(ThreadingHTTPServer):
         self.client, self.journal = client, journal
         self.model, self.provider, self.run_id, self.token = model, provider, run_id, token
         self.policy = policy or (FixedPolicy(provider) if provider else NativeStickyPolicy())
-        adaptive = isinstance(self.policy, (CompactionAwarePolicy, CompactionAwarePlaceholder))
+        # Wrappers (e.g. the task harness's request limit) must not hide the policy type.
+        self.base_policy = unwrap_policy(self.policy)
+        adaptive = isinstance(self.base_policy, (CompactionAwarePolicy, CompactionAwarePlaceholder))
         if adaptive and not provider:
             raise ValueError("adaptive routing requires an initial provider")
-        if isinstance(self.policy, CompactionAwarePolicy) and provider != self.policy.from_provider:
+        if isinstance(self.base_policy, CompactionAwarePolicy) and provider != self.base_policy.from_provider:
             raise ValueError("initial provider must match the adaptive policy config")
         self.compaction = CompactionTracker(run_id, required=require_compaction_events or
                                             adaptive)
@@ -134,7 +145,7 @@ class GatewayServer(ThreadingHTTPServer):
         else:
             body.pop("provider", None)
         self.provider = decision.provider
-        if isinstance(self.policy, CompactionAwarePolicy) and info.kind == "agent" and info.first_post_compaction:
+        if isinstance(self.base_policy, CompactionAwarePolicy) and info.kind == "agent" and info.first_post_compaction:
             self.adaptive_decision_made = True
         self.compaction.pending_id = None
         return decision, info

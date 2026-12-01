@@ -34,6 +34,22 @@ class TaskHarnessTests(unittest.TestCase):
             self.assertTrue(check_task(task, work, 10)["passed"])
         self.assertEqual(task.seed_sha256(), original)
 
+    def test_split_task_keeps_each_read_below_the_compaction_threshold(self) -> None:
+        # calibration-01: one 50 KB read of the original padding (~13k tokens) filled the
+        # 16k window, and Pi could not compact the in-progress read away. Each history
+        # file must fit under the 6,384-token threshold on its own (bytes/4 is a rough
+        # upper-range token estimate), while all of them together must still exceed it.
+        task = TaskSpec.load(DEFAULT_TASK.parent.parent / "config_limit_split" / "task.json")
+        verify_task_starts_failing(task)
+        history = sorted((task.seed / "context").glob("history_*.md"))
+        self.assertGreaterEqual(len(history), 4)
+        threshold = TaskRunConfig("m").context_window - TaskRunConfig("m").reserve_tokens
+        for path in history:
+            self.assertLess(path.stat().st_size / 4, threshold / 3, path.name)
+        self.assertGreater(sum(p.stat().st_size for p in history) / 4, threshold)
+        index = (task.seed / "PROJECT_CONTEXT.md").read_text()
+        self.assertTrue(all(f"context/{p.name}" in index for p in history))
+
     def test_pi_default_settings_and_gateway_key_isolation(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

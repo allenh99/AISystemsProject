@@ -106,6 +106,11 @@ class RequestLimitPolicy:
         self.name = policy.name
         self.reached = False
 
+    @property
+    def wrapped(self) -> RoutingPolicy:
+        """Lets the gateway apply rules for the inner policy's type."""
+        return self.policy
+
     def choose(self, request: RequestInfo, state: RoutingState) -> RoutingDecision:
         if self.accepted >= self.limit:
             self.reached = True
