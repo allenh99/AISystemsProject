@@ -365,6 +365,47 @@ python3 -m routing_experiment.gateway \
   --run-id task1-adaptive-01 --journal results/task1-adaptive-01.jsonl
 ```
 
+**Caveat on the primary config.** Its single-turn forecast cannot produce a
+switch at any prompt size: B's first call after a switch is cold, so one call
+never repays it. Checked offline from 1k to 65k estimated tokens, it always
+returns `savings_below_margin`. Under it, the policy behaves like fixed A.
+
+**Calibrated config for `config_limit_split`.**
+[`adaptive.calibrated.json`](task_cases/config_limit_split/adaptive.calibrated.json)
+is derived from `calibration-04` (10 valid fixed-provider attempts) by
+`derive_adaptive_config.py`, which reads only summaries:
+
+```sh
+python3 -m routing_experiment.derive_adaptive_config \
+  --calibration results/calibration-04 \
+  --feasibility-manifest results/feasibility-05/manifest.json \
+  --from-provider deepinfra/fp8/flex --to-provider pearl-research/fp8 \
+  --tokens-per-byte 0.269 --margin-usd 0.00008 \
+  --output routing_experiment/task_cases/config_limit_split/adaptive.calibrated.json
+```
+
+- **Turns:** 9, the median number of agent calls from the first post-compaction
+  request to the end. Prompt deltas and outputs are medians by position. Cached
+  shares are means, so B's occasional mid-run cache misses count as expected
+  cost. B's first call after a switch is forecast cold (0% cached).
+- **tokens_per_byte = 0.269:** measured, not assumed. The gateway now logs each
+  request's `prompt_bytes`, using the same measure as the policy. An offline
+  run against `mock_llm_server` gave 6,276 bytes for this task's first request,
+  which billing reports as 1,685–1,688 tokens in every live attempt. The
+  Exercism tasks give 0.271. Post-compaction requests are mostly text and may
+  differ; pair logged `prompt_bytes` with billed `prompt_tokens` to check.
+- **Backtest against billing:** with each attempt's actual first-call size, the
+  forecast of post-compaction agent cost has near-zero bias (mean error
+  −$0.000007 on A, +$0.000016 on B). Individual runs are off by ±$0.00013–0.00017
+  (about ±15%). The $0.00008 margin is below that run-level error.
+- **Decision on this task:** at real post-compaction sizes (about 3.6–6k
+  tokens), it stays on A. The forecast says switching costs about $0.00004–0.00005
+  more, because B's cheaper uncached input is offset by its higher cache-read and
+  output prices, its cache misses, and the cold first call. Billing agrees that
+  the two are near break-even: B's warm post-compaction calls cost about 5% less,
+  roughly what the cold call costs. Expect this policy to match fixed A on this
+  task. A switch needs a longer post-compaction horizon or a larger price gap.
+
 It rejects a model or initial-provider mismatch, missing or invalid forecasts,
 and nonfinite or negative prices or margin. The gateway requires the Pi bridge
 and pins summary calls to the current provider. It considers a switch only at

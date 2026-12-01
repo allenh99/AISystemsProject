@@ -17,7 +17,7 @@ from .openrouter import OpenRouterClient
 from .telemetry import Journal
 from .policy import (AdaptiveForecast, CompactionAwarePlaceholder, CompactionAwarePolicy,
                      NativeStickyPolicy, RecentLatencyPolicy, RequestPricePolicy, RequestPrices,
-                     RoutingDecision, TokenPrices, TurnForecast)
+                     RoutingDecision, TokenPrices, TurnForecast, serialized_context_bytes)
 from .test_compaction import event, phase_headers
 from .task_harness import RequestLimitPolicy
 
@@ -392,6 +392,10 @@ class GatewayTests(unittest.TestCase):
             decisions = [r for r in rows if r["event"] == "routing_decision"]
             self.assertEqual([r["allowed_providers"] for r in decisions], [["alpha", "beta"]] * 2)
             self.assertTrue(all(r["requested_provider"] is None and not r["switched"] for r in decisions))
+            # Request size uses the compaction-aware policy's own measure, for tokens_per_byte calibration.
+            started = [r for r in rows if r["event"] == "request_started"]
+            self.assertEqual([r["prompt_bytes"] for r in started],
+                             [serialized_context_bytes(body) for body, _ in upstream.calls])
 
     def test_recent_latency_explores_then_follows_the_faster_endpoint(self):
         policy = RecentLatencyPolicy(("alpha", "beta"), window=3)

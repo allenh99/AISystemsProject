@@ -22,7 +22,7 @@ from .openrouter import OpenRouterClient
 from .policy import (CompactionAwarePlaceholder, CompactionAwarePolicy, FixedPolicy,
                      NativeStickyPolicy, RecentLatencyPolicy, RequestInfo, RequestPricePolicy,
                      RoutingDecision, RoutingPolicy, RoutingState, load_compaction_aware_policy,
-                     load_request_prices)
+                     load_request_prices, serialized_context_bytes)
 from .telemetry import Journal, billing_fields, pinned_provider, usage_fields
 
 
@@ -289,7 +289,10 @@ class GatewayHandler(BaseHTTPRequestHandler):
                               reason=decision.reason, implemented=decision.implemented,
                               estimates=dict(decision.estimates),
                               allowed_providers=list(decision.allowed_providers) or None)
-        server.journal.write("request_started", **common, stream=body.get("stream", False))
+        # prompt_bytes uses the same measure as the compaction-aware policy, so pairing it
+        # with billed prompt_tokens calibrates that policy's tokens_per_byte.
+        server.journal.write("request_started", **common, stream=body.get("stream", False),
+                             prompt_bytes=serialized_context_bytes(body))
         url = urlsplit(server.client.base_url)
         connection: http.client.HTTPConnection | None = None
         response_started = False
