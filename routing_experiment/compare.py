@@ -171,6 +171,7 @@ def run_comparison(*, policies: Sequence[str], repeats: int, make_policy: Callab
                    run_attempt: Callable[[RoutingPolicy, str | None, Path, str], dict[str, Any]],
                    task: TaskSpec, prices: Mapping[str, Mapping[str, Any]], output: Path,
                    max_usd: Decimal, initial_reserve_usd: Decimal, concurrency: int = 1,
+                   reserve_multiplier: Decimal = Decimal(2),
                    log: Callable[[str], None] = print) -> dict[str, Any]:
     """Run every (repeat, policy) attempt, up to `concurrency` at a time.
 
@@ -201,7 +202,7 @@ def run_comparison(*, policies: Sequence[str], repeats: int, make_policy: Callab
         next_job = 0
         while in_flight or (next_job < len(jobs) and not stop_reason):
             while next_job < len(jobs) and not stop_reason and len(in_flight) < concurrency:
-                reserve = max(initial_reserve_usd, 2 * worst)
+                reserve = max(initial_reserve_usd, reserve_multiplier * worst)
                 if spent + sum(job[5] for job in in_flight.values()) + reserve > max_usd:
                     if not in_flight:
                         stop_reason = "budget_reserve_exceeded"
@@ -307,6 +308,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--env-file", type=Path)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--execute", action="store_true", help="Send billable model requests")
+    parser.add_argument("--reserve-multiplier", type=Decimal, default=Decimal(2),
+                        help="Reserve per launch = max(initial reserve, this x the dearest attempt so far)")
     parser.add_argument("--concurrency", type=int, default=1,
                         help="Attempts to run at once (1 = sequential, as in comparison-01/02)")
     parser.add_argument("--no-inline-cost", action="store_true",
@@ -323,7 +326,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                                wall_time_s=args.wall_time_seconds, billing_wait_s=5,
                                accept_inline_cost=not args.no_inline_cost)
         config.validate()
-        if args.repeats < 1 or args.max_usd <= 0 or args.initial_reserve_usd <= 0 or args.concurrency < 1:
+        if (args.repeats < 1 or args.max_usd <= 0 or args.initial_reserve_usd <= 0 or args.concurrency < 1
+                or args.reserve_multiplier < 1):
             raise ValueError("repeats, concurrency, max-usd and initial-reserve-usd must be positive")
         manifest = json.loads(args.feasibility_manifest.read_text(encoding="utf-8"))
         report = json.loads(args.feasibility_report.read_text(encoding="utf-8"))
@@ -340,6 +344,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
         parser.error(str(exc))
     plan = {"task": task.task_id, "policies": policies, "repeats": args.repeats, "concurrency": args.concurrency,
+            "reserve_multiplier": str(args.reserve_multiplier),
             "context_window": config.context_window, "reserve_tokens": config.reserve_tokens,
             "max_output_tokens": config.max_output_tokens,
             "auto_compaction_threshold_tokens": config.context_window - config.reserve_tokens,
@@ -369,7 +374,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     result = run_comparison(policies=policies, repeats=args.repeats, make_policy=make_policy,
                             run_attempt=runner.run, task=task, prices=prices, output=output,
                             max_usd=args.max_usd, initial_reserve_usd=args.initial_reserve_usd,
-                            concurrency=args.concurrency)
+                            concurrency=args.concurrency, reserve_multiplier=args.reserve_multiplier)
     reconcile_all(output, result["attempts"], OpenRouterClient(key), task, prices, args.final_billing_wait_seconds)
     spent = sum((Decimal(a["spend_used_for_budget_usd"]) for a in result["attempts"]), Decimal(0))
     write_summary(output, result["attempts"], result["stop_reason"], spent)

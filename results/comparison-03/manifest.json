@@ -1,0 +1,31 @@
+{
+  "created": "2026-12-01T16:35:14.225054+00:00",
+  "task": "exercism_hidden",
+  "policies": [
+    "fixed-a",
+    "fixed-b",
+    "compaction-aware"
+  ],
+  "repeats": 2,
+  "concurrency": 3,
+  "reserve_multiplier": "1.2",
+  "context_window": 16384,
+  "reserve_tokens": 10000,
+  "max_output_tokens": 2048,
+  "auto_compaction_threshold_tokens": 6384,
+  "attempts": 6,
+  "provider_a": "crusoe/fp8",
+  "provider_b": "deepinfra/fp8/flex",
+  "max_usd": "0.345",
+  "max_requests": 150,
+  "wall_time_s": 3600.0,
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "task_spec_sha256": "e9dfa57b4735da6be48ef812cccb397f0dd1fe031ffa4b079257dcc485c0dd46",
+  "task_seed_sha256": "ab746a1e5fe30d73dac9a5f7580e3945563ac847e63d4b2b98b1d9c3252f2dbd",
+  "task_hidden_sha256": "5e8d0c6d590fbd5303de3000bb62d6014959852ac22077d1fe957e70ddda7f0a",
+  "adaptive_config": "/Users/evanzhang/Claude-Projects/AISystemsProject/routing_experiment/task_cases/exercism_hidden/adaptive.crusoe-deepinfra-16k.json",
+  "adaptive_config_sha256": "4d8b31ea2d551957fdd0d4c008f8b44b7dbc5c08557177beb0c1b5c7e87b0d94",
+  "switch_after": null,
+  "feasibility_manifest_sha256": "92ae26ad55c07e1aebbf3f105cad3fa1a27d28422ebc45fc0ee7ecebc3b0c2c6",
+  "feasibility_report_sha256": "9eb5d32e45117ae9f3df6a6d002769f6df5b559dcd8440d6090754d1e5d3f4fb"
+}

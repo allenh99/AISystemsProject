@@ -117,6 +117,13 @@ class RunComparisonTests(unittest.TestCase):
             self.assertEqual(result["stop_reason"], "budget_reserve_exceeded")
             self.assertLessEqual(result["spent_usd"], Decimal("0.012"))
             self.assertEqual(len(result["attempts"]), 2)
+        with tempfile.TemporaryDirectory() as tmp:  # a 1x reserve lets one more attempt fit under the same cap
+            result = run_comparison(
+                policies=["fixed-a"], repeats=5, make_policy=make,
+                run_attempt=self.fake_attempt(task, {"fixed": 0.001}), task=task, prices=PRICES,
+                output=Path(tmp), max_usd=Decimal("0.012"), initial_reserve_usd=Decimal("0.004"),
+                reserve_multiplier=Decimal(1), log=lambda _: None)
+            self.assertEqual((len(result["attempts"]), result["spent_usd"]), (3, Decimal("0.012")))
 
     def test_parallel_runs_overlap_use_own_markers_and_reserve_in_flight_budget(self) -> None:
         import threading

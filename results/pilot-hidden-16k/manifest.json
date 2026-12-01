@@ -1,0 +1,29 @@
+{
+  "created": "2026-12-01T14:44:02.823355+00:00",
+  "task": "exercism_hidden",
+  "policies": [
+    "fixed-a",
+    "fixed-b"
+  ],
+  "repeats": 1,
+  "concurrency": 2,
+  "context_window": 16384,
+  "reserve_tokens": 10000,
+  "max_output_tokens": 2048,
+  "auto_compaction_threshold_tokens": 6384,
+  "attempts": 2,
+  "provider_a": "crusoe/fp8",
+  "provider_b": "deepinfra/fp8/flex",
+  "max_usd": "0.10",
+  "max_requests": 120,
+  "wall_time_s": 1500.0,
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "task_spec_sha256": "e9dfa57b4735da6be48ef812cccb397f0dd1fe031ffa4b079257dcc485c0dd46",
+  "task_seed_sha256": "ab746a1e5fe30d73dac9a5f7580e3945563ac847e63d4b2b98b1d9c3252f2dbd",
+  "task_hidden_sha256": "5e8d0c6d590fbd5303de3000bb62d6014959852ac22077d1fe957e70ddda7f0a",
+  "adaptive_config": null,
+  "adaptive_config_sha256": null,
+  "switch_after": null,
+  "feasibility_manifest_sha256": "92ae26ad55c07e1aebbf3f105cad3fa1a27d28422ebc45fc0ee7ecebc3b0c2c6",
+  "feasibility_report_sha256": "9eb5d32e45117ae9f3df6a6d002769f6df5b559dcd8440d6090754d1e5d3f4fb"
+}

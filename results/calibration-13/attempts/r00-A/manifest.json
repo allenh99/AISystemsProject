@@ -1,0 +1,25 @@
+{
+  "created": "2026-12-01T15:34:11.068244+00:00",
+  "run_id": "exercism_hidden-fixed-2af457123c30",
+  "task_id": "exercism_hidden",
+  "task_spec_sha256": "e9dfa57b4735da6be48ef812cccb397f0dd1fe031ffa4b079257dcc485c0dd46",
+  "task_seed_sha256": "ab746a1e5fe30d73dac9a5f7580e3945563ac847e63d4b2b98b1d9c3252f2dbd",
+  "prompt_sha256": "db13490659e9d4a9397c870b27726b4d7ae83cd1e3a05929b7a6156dbafd6c2d",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "policy": "fixed",
+  "initial_provider": "crusoe/fp8",
+  "pi_bin": "pi",
+  "bridge_sha256": "82b3d9c217a95a1260d50d5b5bcf7f5a6e1939956f63ce88c3a01ed35d55fc1c",
+  "tools": "read,bash,edit,write",
+  "thinking": "off",
+  "compaction": {
+    "strategy": "pi-default",
+    "enabled": true,
+    "keepRecentTokens": 0,
+    "reserveTokens": 10000,
+    "effectiveContextWindow": 16384
+  },
+  "max_output_tokens": 2048,
+  "wall_time_limit_s": 3600.0,
+  "model_request_limit": 150
+}

@@ -1,0 +1,44 @@
+{
+  "executed": false,
+  "endpoints": {
+    "cloudflare": {
+      "tool_round_trip": "unknown",
+      "provider_identity": "unknown",
+      "model_identity": "unknown",
+      "endpoint_identity_note": "Generation provider_name verifies the provider, not a particular region or variant.",
+      "cache_reads": "unknown",
+      "cache_note": "Positive cache reads required to demonstrate caching; missing or zero reads are inconclusive.",
+      "billing": "unknown",
+      "total_cost_usd": null,
+      "request_count": 0,
+      "compatibility": {
+        "context": "pass",
+        "output_limit": "pass",
+        "parameters": "pass",
+        "prices": "pass"
+      },
+      "error_type": null,
+      "ready_for_cache_study": false
+    },
+    "morph/fp8": {
+      "tool_round_trip": "unknown",
+      "provider_identity": "unknown",
+      "model_identity": "unknown",
+      "endpoint_identity_note": "Generation provider_name verifies the provider, not a particular region or variant.",
+      "cache_reads": "unknown",
+      "cache_note": "Positive cache reads required to demonstrate caching; missing or zero reads are inconclusive.",
+      "billing": "unknown",
+      "total_cost_usd": null,
+      "request_count": 0,
+      "compatibility": {
+        "context": "pass",
+        "output_limit": "pass",
+        "parameters": "pass",
+        "prices": "pass"
+      },
+      "error_type": null,
+      "ready_for_cache_study": false
+    }
+  },
+  "ready_for_cache_study": false
+}

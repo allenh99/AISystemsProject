@@ -1,0 +1,41 @@
+{
+  "attempts": [
+    {
+      "provider_tag": "crusoe/fp8",
+      "task_success": false,
+      "score_pass_fraction": 0.8798076923076923,
+      "score_tests_passed": 183,
+      "score_tests_total": 208,
+      "score_files_fully_passing": 6,
+      "score_files_total": 12,
+      "score_mean_file_fraction": 0.8322440087145969,
+      "compaction_count": 7,
+      "remaining_agent_calls_after_first_compaction": 49,
+      "median_agent_output_tokens": 134,
+      "first_post_cached_tokens": 512,
+      "first_post_prompt_tokens": 3143,
+      "total_cost_usd": "0.1140066305",
+      "wall_time_s": 419.65321599994786,
+      "request_count": 88,
+      "pending_charge_count": 0,
+      "failed_request_count": 3,
+      "unbilled_failed_request_count": 3,
+      "pi_error_type": null,
+      "request_limit_reached": false,
+      "actual_models": [
+        "deepseek/deepseek-v4.1-flash-20261017"
+      ],
+      "actual_providers": [
+        "Crusoe"
+      ],
+      "expected_provider_name": "Crusoe",
+      "provider_identity_ok": true,
+      "repeat": 0,
+      "arm": "A",
+      "summary_path": "attempts/r00-A/summary.json"
+    }
+  ],
+  "stop_reason": "next_attempt_exceeds_planning_budget",
+  "same_actual_model_across_attempts": true,
+  "resolved_total_cost_usd": "0.1140066305"
+}
