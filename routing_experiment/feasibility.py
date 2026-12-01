@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import os
 import time
 from decimal import Decimal
@@ -78,6 +79,8 @@ class Probes:
             response = self.client.chat(body)
         except Exception as exc:
             row = {**common, "status": "request_error", "error_type": type(exc).__name__,
+                   # Only the status code from our client's own error format; never free-form text.
+                   "http_status": int(m.group(1)) if (m := re.match(r"OpenRouter HTTP (\d{3}) ", str(exc))) else None,
                    "generation_id": None, "cost_usd": None, "billing_status": "pending"}
             self.rows.append(row)
             self.journal.write("request_finished", **row)

@@ -68,8 +68,12 @@ def attempt_metrics(summary: Mapping[str, Any], provider_tag: str) -> dict[str, 
                          if first_post is not None else None)
     outputs = [row["completion_tokens"] for row in calls
                if row["kind"] == "agent" and row["completion_tokens"] is not None]
+    score = (summary.get("check") or {}).get("score") or {}
     return {
         "provider_tag": provider_tag, "task_success": summary["task_success"],
+        "score_pass_fraction": score.get("pass_fraction"), "score_tests_passed": score.get("tests_passed"),
+        "score_tests_total": score.get("tests_total"), "score_files_fully_passing": score.get("files_fully_passing"),
+        "score_files_total": score.get("files_total"), "score_mean_file_fraction": score.get("mean_file_fraction"),
         "compaction_count": summary["compaction_count"],
         "remaining_agent_calls_after_first_compaction": later_agent_calls,
         "median_agent_output_tokens": statistics.median(outputs) if outputs else None,
@@ -95,11 +99,17 @@ def identity_ok(metrics: Mapping[str, Any], expected_name: str | None) -> bool:
     return bool(expected_name and metrics["actual_providers"] == [expected_name])
 
 
+def outcome_ok(metrics: Mapping[str, Any]) -> bool:
+    """A usable outcome: the check passed, or (for tasks with hidden-test scoring, where
+    full marks are rare and the score is the outcome) the run was graded."""
+    return bool(metrics["task_success"] or metrics.get("score_pass_fraction") is not None)
+
+
 def attempt_problem(metrics: Mapping[str, Any]) -> bool:
     """True if the attempt can't be used. Provider identity comes from the billing
     lookup, so it is only judged once no charge is pending."""
     return bool(metrics["pi_error_type"] or metrics["request_limit_reached"] or invalidating_failures(metrics)
-                or not metrics["compaction_count"] or not metrics["task_success"]
+                or not metrics["compaction_count"] or not outcome_ok(metrics)
                 or (not metrics["pending_charge_count"] and not metrics["provider_identity_ok"]))
 
 
@@ -162,6 +172,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--max-pilot-usd", type=Decimal, default=Decimal("0.20"),
                         help="Stop between attempts if the resolved total reaches this amount")
+    parser.add_argument("--attempt-reserve-usd", type=Decimal,
+                        help="Gate each attempt on max(this, 2x the dearest attempt so far) instead of the "
+                             "uncached worst-case planning estimate, which is far too high for long tasks")
     parser.add_argument("--env-file", type=Path, help="Local .env containing OPENROUTER_API_KEY")
     parser.add_argument("--output-dir", type=Path, default=Path("results/calibration-01"))
     parser.add_argument("--execute", action="store_true", help="Send billable model requests")
@@ -175,6 +188,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         config.validate()
         if args.repeats < 1 or not args.max_pilot_usd.is_finite() or args.max_pilot_usd <= 0:
             raise ValueError("repeats and max-pilot-usd must be positive")
+        if args.attempt_reserve_usd is not None and not (0 < args.attempt_reserve_usd <= args.max_pilot_usd):
+            raise ValueError("attempt-reserve-usd must be positive and at most max-pilot-usd")
         manifest = json.loads(args.feasibility_manifest.read_text(encoding="utf-8"))
         report = json.loads(args.feasibility_report.read_text(encoding="utf-8"))
         endpoints = validate_feasibility(manifest, report, args.model, args.provider_a, args.provider_b)
@@ -188,7 +203,9 @@ def main(argv: Sequence[str] | None = None) -> None:
                       "auto_compaction_threshold_tokens": config.context_window - config.reserve_tokens,
                       "max_requests_per_attempt": config.max_requests,
                       "uncached_list_price_planning_estimate_usd": estimate,
-                      "max_pilot_usd": str(args.max_pilot_usd)}, indent=2))
+                      "max_pilot_usd": str(args.max_pilot_usd),
+                      "attempt_reserve_usd": str(args.attempt_reserve_usd) if args.attempt_reserve_usd else None},
+                     indent=2))
     if not args.execute:
         print("Dry run only. Add --execute to make billable requests.")
         return
@@ -200,6 +217,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     (output / "manifest.json").write_text(json.dumps({
         "created": utc_now(), "task_id": task.task_id,
         "task_spec_sha256": sha256_file(task.spec_path), "task_seed_sha256": task.seed_sha256(),
+        "task_hidden_sha256": task.hidden_sha256(),
         "model": args.model, "provider_a": args.provider_a, "provider_b": args.provider_b,
         "feasibility_manifest_sha256": sha256_file(args.feasibility_manifest),
         "feasibility_report_sha256": sha256_file(args.feasibility_report),
@@ -211,7 +229,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     }, indent=2) + "\n", encoding="utf-8")
     runner = TaskRunner(task, config, key)
     attempts: list[dict[str, Any]] = []
-    spent = Decimal(0)
+    spent = worst = Decimal(0)
     stop_reason = None
     for repeat in range(args.repeats):
         marker = uuid4().hex[:12]
@@ -222,7 +240,9 @@ def main(argv: Sequence[str] | None = None) -> None:
             if spent >= args.max_pilot_usd:
                 stop_reason = "pilot_budget_reached"
                 break
-            if spent + Decimal(planning_estimate(config, endpoints, (tag,), 1)) > args.max_pilot_usd:
+            need = (max(args.attempt_reserve_usd, 2 * worst) if args.attempt_reserve_usd is not None
+                    else Decimal(planning_estimate(config, endpoints, (tag,), 1)))
+            if spent + need > args.max_pilot_usd:
                 stop_reason = "next_attempt_exceeds_planning_budget"
                 break
             location = output / "attempts" / f"r{repeat:02d}-{label}"
@@ -238,8 +258,10 @@ def main(argv: Sequence[str] | None = None) -> None:
                   f"requests={metrics['request_count']} cost_usd={metrics['total_cost_usd']}", flush=True)
             # Billing usually lags a few minutes; settle it once at the end. Until then
             # count a pending attempt at its conservative uncached planning estimate.
-            spent += (Decimal(metrics["total_cost_usd"]) if metrics["total_cost_usd"] is not None
-                      else Decimal(planning_estimate(config, endpoints, (tag,), 1)))
+            cost = (Decimal(metrics["total_cost_usd"]) if metrics["total_cost_usd"] is not None
+                    else Decimal(planning_estimate(config, endpoints, (tag,), 1)))
+            spent += cost
+            worst = max(worst, cost)
             if attempt_problem(metrics):
                 stop_reason = "attempt_invalid_for_calibration"
             (output / "summary.json").write_text(json.dumps({
@@ -267,7 +289,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     print(json.dumps({k: v for k, v in report_out.items() if k != "attempts"}, indent=2))
     if stop_reason or len(attempts) != args.repeats * 2 or not same_model or any(
         a["pi_error_type"] or a["pending_charge_count"] or invalidating_failures(a) or
-        not a["task_success"] or not a["compaction_count"] or not a["provider_identity_ok"] for a in attempts
+        not outcome_ok(a) or not a["compaction_count"] or not a["provider_identity_ok"] for a in attempts
     ):
         raise SystemExit(1)
 

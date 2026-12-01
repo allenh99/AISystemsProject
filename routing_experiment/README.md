@@ -662,6 +662,37 @@ needs both tasks to pass, at least one compaction in each attempt, resolved
 billing, correct providers, and the same actual model revision before it is
 valid for comparison.
 
+## Policy comparisons (`compare.py`) and hidden-test quality
+
+`compare.py` runs one task under fixed-a, fixed-b, compaction-aware,
+switch-at-request (a timing control that switches after `--switch-after` agent
+requests) and sticky, for `--repeats` rounds with rotated order, under a hard
+`--max-usd` cap with a reserve. `--concurrency N` runs attempts in parallel
+(each with its own task marker; the budget reserves money for every attempt in
+flight). Costs come from `usage.cost` in each response, so there is no billing
+wait (`--no-inline-cost` restores the delayed lookup). `--context-window`,
+`--reserve-tokens` and `--max-output-tokens` set Pi's window; compaction starts
+at window minus reserve (6,384 tokens at the 16k default, 22,768 at 32k).
+`python3 -m routing_experiment.compare_summary results/comparison-01` prints
+per-policy tables and paired sign tests.
+
+`task_cases/exercism_hidden` measures quality instead of pass/fail. It bundles
+12 exercises from Aider's polyglot (hardest-Exercism) Python set. The agent
+sees each exercise's instructions, stub and a few example tests
+(`<module>_examples_test.py`, about 20% of the cases). The full test files
+(208 tests) live in `hidden/` beside the seed, are never copied into the
+workspace, and are overlaid into a scratch copy only for grading. `task.json`
+declares `hidden_tests` and `score_tests`; `check_task` then also returns a
+per-file score (tests passed, exercises fully solved, per-exercise mean), each
+file run in its own subprocess with a timeout, so a hang or import error only
+costs that exercise. Scores appear in calibration and comparison rows
+(`score_*`) and in a quality table in `compare_summary`. See
+`task_cases/exercism_hidden/SOURCE.json` for selection, provenance and the
+one documentation change. Twelve exercises are about three times longer than
+the four-exercise tasks, so allow more requests (for example
+`--max-requests 120`), and use `--context-window 32768` to get compactions
+that are rarer and larger.
+
 ## Compaction strategy x model matrix (`compaction_matrix.py`)
 
 This answers: *for two arbitrary models, which Pi compaction strategy preserves

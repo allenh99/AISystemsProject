@@ -11,12 +11,12 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
-from .calibration import (DEFAULT_TASK, attempt_metrics, attempt_problem, invalidating_failures,
+from .calibration import (DEFAULT_TASK, attempt_metrics, attempt_problem, invalidating_failures, outcome_ok,
                           planning_estimate, settle_billing, validate_feasibility)
 from .policy import FixedPolicy, RecentLatencyPolicy, RequestInfo, RoutingState
-from .task_harness import (RequestLimitPolicy, TaskRunConfig, TaskSpec, check_task,
-                           pi_environment, summarize_attempt, verify_task_starts_failing,
-                           write_pi_config)
+from .task_harness import (HIDDEN_DIR, RequestLimitPolicy, TaskRunConfig, TaskSpec, check_task,
+                           count_test_methods, pi_environment, score_tests, summarize_attempt,
+                           verify_task_starts_failing, write_pi_config)
 from .telemetry import Journal
 
 
@@ -68,6 +68,77 @@ class TaskHarnessTests(unittest.TestCase):
                     shutil.copytree(task.seed, work)
                     shutil.copytree(task.spec_path.parent / "solution", work, dirs_exist_ok=True)
                     self.assertTrue(check_task(task, work, 30)["passed"])
+
+    def test_hidden_test_task_grades_in_a_scratch_copy_and_scores_per_file(self) -> None:
+        task = TaskSpec.load(DEFAULT_TASK.parent.parent / "exercism_hidden" / "task.json")
+        self.assertIsNotNone(task.hidden)
+        hidden = sorted(task.hidden.glob("*_test.py"))
+        self.assertEqual(len(hidden), 12)
+        self.assertEqual(sum(count_test_methods(p) for p in hidden), 208)
+        self.assertFalse(any(task.seed.rglob("*_test.py") and p.name in {h.name for h in hidden}
+                             for p in task.seed.rglob("*")))  # full test files never reach the workspace
+        for example in task.seed.glob("*_examples_test.py"):  # examples are a strict subset of the hidden tests
+            full = task.hidden / example.name.replace("_examples_test", "_test")
+            self.assertLess(count_test_methods(example), count_test_methods(full), example.name)
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp) / "work"
+            shutil.copytree(task.seed, work)
+            seed_result = check_task(task, work, 30)
+            self.assertEqual((seed_result["passed"], seed_result["score"]["tests_passed"]), (False, 0))
+            shutil.copytree(task.spec_path.parent / "solution", work, dirs_exist_ok=True)
+            (work / "transpose.py").write_text("def transpose(text):\n    return text\n")  # mostly wrong
+            result = check_task(task, work, 30)
+            score = result["score"]
+            self.assertFalse(result["passed"])
+            self.assertEqual(score["files_fully_passing"], 11)
+            row = score["by_file"]["transpose_test"]
+            self.assertEqual((row["total"], row["outcome"]), (12, "ran"))
+            self.assertLess(row["passed"], 12)
+            self.assertEqual(score["tests_passed"], 208 - 12 + row["passed"])
+            self.assertFalse((work / HIDDEN_DIR).exists())  # the agent's tree is never touched
+
+    def test_scoring_survives_import_errors_and_hangs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pkg").mkdir()
+            (root / "pkg" / "__init__.py").write_text("")
+            (root / "pkg" / "good_test.py").write_text(
+                "import unittest\nclass T(unittest.TestCase):\n    def test_a(self): pass\n"
+                "    def test_b(self): self.fail()\n")
+            (root / "pkg" / "broken_test.py").write_text(
+                "import unittest\nimport missing_module\nclass T(unittest.TestCase):\n    def test_a(self): pass\n")
+            (root / "pkg" / "hang_test.py").write_text(
+                "import unittest, time\nclass T(unittest.TestCase):\n    def test_a(self): time.sleep(30)\n")
+            # An agent-written module that shadows the stdlib must not be able to fake results.
+            (root / "unittest.py").write_text("raise SystemExit('shadowed')\n")
+            (root / "json.py").write_text("raise SystemExit('shadowed')\n")
+            score = score_tests(root, "pkg/*_test.py", {"PATH": os.environ["PATH"]}, per_file_timeout_s=2)
+            self.assertEqual({k: (v["passed"], v["total"], v["outcome"]) for k, v in score["by_file"].items()},
+                             {"good_test": (1, 2, "ran"), "broken_test": (0, 1, "import_or_crash"),
+                              "hang_test": (0, 1, "timeout")})
+            self.assertEqual((score["tests_passed"], score["tests_total"], score["files_fully_passing"]), (1, 4, 0))
+            self.assertAlmostEqual(score["mean_file_fraction"], 0.5 / 3)
+
+    def test_graded_runs_of_scored_tasks_are_usable_without_full_marks(self) -> None:
+        base = {"task_success": False, "pi_error_type": None, "request_limit_reached": False,
+                "failed_request_count": 0, "unbilled_failed_request_count": 0, "compaction_count": 2,
+                "pending_charge_count": 0, "provider_identity_ok": True, "score_pass_fraction": None}
+        self.assertFalse(outcome_ok(base))  # unscored task: the check must pass
+        self.assertTrue(attempt_problem(base))
+        scored = {**base, "score_pass_fraction": 0.68}
+        self.assertTrue(outcome_ok(scored))
+        self.assertFalse(attempt_problem(scored))
+        self.assertTrue(attempt_problem({**scored, "pi_error_type": "TimeoutError"}))  # still needs a complete run
+
+    def test_hidden_tests_must_live_beside_the_spec_outside_seed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "seed" / "inner").mkdir(parents=True)
+            spec = root / "task.json"
+            for hidden in ("seed/inner", "../elsewhere", "missing"):
+                spec.write_text(json.dumps({"id": "t", "prompt": "p", "check": ["true"], "hidden_tests": hidden}))
+                with self.assertRaises(ValueError, msg=hidden):
+                    TaskSpec.load(spec)
 
     def test_pi_default_settings_and_gateway_key_isolation(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

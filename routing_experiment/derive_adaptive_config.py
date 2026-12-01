@@ -54,7 +54,8 @@ def load_attempts(directories: Iterable[Path]) -> list[tuple[str, list[dict[str,
     for directory in directories:
         top = json.loads((directory / "summary.json").read_text(encoding="utf-8"))
         for attempt in top["attempts"]:
-            if not attempt["task_success"] or attempt["pending_charge_count"]:
+            usable = attempt["task_success"] or attempt.get("score_pass_fraction") is not None
+            if not usable or attempt["pending_charge_count"] or attempt.get("pi_error_type"):
                 continue
             summary = json.loads((directory / attempt["summary_path"]).read_text(encoding="utf-8"))
             calls = post_compaction_calls(summary)

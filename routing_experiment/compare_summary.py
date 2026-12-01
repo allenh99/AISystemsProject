@@ -2,7 +2,8 @@
 
 Usage: python3 -m routing_experiment.compare_summary results/comparison-01 [more folders]
 
-Per policy: success rate, unchanged-test rate, cost (median, mean, range),
+Per policy: success rate, unchanged-test rate, hidden-test quality (when the
+task declares score_tests), cost (median, mean, range),
 cost versus fixed A, wall time, compactions, requests, switches, and the share
 of cost spent on compaction calls. Then paired differences by repeat for the
 compaction-aware policy against each baseline, with an exact two-sided sign
@@ -31,6 +32,42 @@ def sign_test(diffs: list[float]) -> str:
     k = min(neg, n - neg)
     p = min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n)
     return f"{neg}/{n} lower, p={p:.3f}"
+
+
+def quality_section(rows: list[dict[str, Any]], policies: list[str]) -> list[str]:
+    """Hidden-test scores, for tasks that declare score_tests (absent otherwise)."""
+    scored = [a for a in rows if a.get("score_pass_fraction") is not None]
+    if not scored:
+        return []
+    out = ["", "Quality (hidden tests; tasks with score_tests only):", "",
+           "| Policy | n | Tests passed: median | Tests passed: mean | Range | Exercises fully solved: median | "
+           "Per-exercise mean |", "|---|---|---|---|---|---|---|"]
+    for name in policies:
+        group = [a for a in scored if a["policy"] == name]
+        if not group:
+            continue
+        frac = [a["score_pass_fraction"] for a in group]
+        files = [a["score_files_fully_passing"] for a in group]
+        per = [a["score_mean_file_fraction"] for a in group if a.get("score_mean_file_fraction") is not None]
+        per_cell = f"{statistics.mean(per):.1%}" if per else "n/a"
+        out.append(f"| {name} | {len(group)} | {statistics.median(frac):.1%} | {statistics.mean(frac):.1%} | "
+                   f"{min(frac):.1%}–{max(frac):.1%} | {statistics.median(files):g}/{group[0]['score_files_total']} | "
+                   f"{per_cell} |")
+    by = {(a["policy"], a["repeat"]): a for a in scored}
+    lines = []
+    for name in policies:
+        if name == "compaction-aware":
+            continue
+        diffs = [a["score_pass_fraction"] - by[(name, r)]["score_pass_fraction"]
+                 for (p, r), a in by.items() if p == "compaction-aware" and (name, r) in by]
+        if diffs:
+            higher = sum(d > 0 for d in diffs)
+            lines.append(f"| {name} | {statistics.median(diffs):+.1%} | {higher}/{len(diffs)} higher, "
+                         f"{sum(d == 0 for d in diffs)} tied |")
+    if lines:
+        out += ["", "Paired by repeat, compaction-aware minus baseline, hidden tests passed (positive = better):", "",
+                "| Baseline | Median diff | Count |", "|---|---|---|", *lines]
+    return out
 
 
 def summarize(folder: Path) -> str:
@@ -92,6 +129,7 @@ def summarize(folder: Path) -> str:
         if cost_d or wall_d:
             out.append(f"| {name} | {money(statistics.median(cost_d)) if cost_d else 'n/a'} | {sign_test(cost_d)} | "
                        f"{statistics.median(wall_d):+.0f}s | {sign_test(wall_d)} |")
+    out += quality_section(rows, policies)
     decisions = [a.get("adaptive_decision") for a in rows if a["policy"] == "compaction-aware"]
     reasons = [d["reason"] for d in decisions if d]
     if reasons:

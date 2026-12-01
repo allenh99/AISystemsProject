@@ -85,6 +85,19 @@ def attempt_spend(summary: Mapping[str, Any], prices: Mapping[str, Mapping[str, 
     return total
 
 
+LEAK_MARKERS = ("task_cases", "/hidden/", "/solution/")
+
+
+def outside_access_mentions(out: Path) -> int:
+    """Session-log lines that mention the task's own folders (hidden tests, reference
+    solutions). Pi's bash tool is not sandboxed, so this audits instead of preventing."""
+    count = 0
+    for path in (out / "sessions").glob("*.jsonl"):
+        with path.open(encoding="utf-8", errors="replace") as lines:
+            count += sum(any(marker in line for marker in LEAK_MARKERS) for line in lines)
+    return count
+
+
 def routing_metrics(out: Path, summary: Mapping[str, Any]) -> dict[str, Any]:
     """Switches requested by the policy and the providers that actually served."""
     decisions = [r for r in read_journal(out / "journals" / "gateway.jsonl") if r["event"] == "routing_decision"]
@@ -140,6 +153,13 @@ def aggregate(attempts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             "attempts_with_switch": sum(a["requested_switches"] > 0 for a in rows),
             "switches_at_compaction_boundary": sum(a["first_switch_at_compaction_boundary"] for a in rows),
         }
+        scored = [a for a in rows if a.get("score_pass_fraction") is not None]
+        if scored:
+            out[name].update(
+                scored_attempts=len(scored),
+                median_score_pass_fraction=statistics.median(a["score_pass_fraction"] for a in scored),
+                mean_score_pass_fraction=statistics.mean(a["score_pass_fraction"] for a in scored),
+                median_files_fully_passing=statistics.median(a["score_files_fully_passing"] for a in scored))
     base = out.get("fixed-a", {}).get("median_cost_usd")
     for row in out.values():
         row["median_cost_vs_fixed_a"] = (row["median_cost_usd"] / base - 1
@@ -212,6 +232,7 @@ def run_comparison(*, policies: Sequence[str], repeats: int, make_policy: Callab
                 worst = max(worst, cost)
                 row = {"policy": name, "repeat": repeat, **attempt_metrics(summary, initial or "sticky"),
                        **routing_metrics(location, summary), "tests_unchanged": tests_unchanged(task, location / "work"),
+                       "outside_access_mentions": outside_access_mentions(location),
                        "spend_used_for_budget_usd": str(cost), "summary_path": str(location.relative_to(output) / "summary.json")}
                 record(index, row)
                 log(f"{location.name}: success={row['task_success']} switches={row['requested_switches']} "
@@ -277,6 +298,10 @@ def main(argv: Sequence[str] | None = None) -> None:
                         help="Budget held back before each attempt until real attempt costs are known")
     parser.add_argument("--pi-bin", default="pi")
     parser.add_argument("--max-requests", type=int, default=60)
+    parser.add_argument("--context-window", type=int, default=16384,
+                        help="Pi context window; compaction starts at context-window minus reserve-tokens")
+    parser.add_argument("--reserve-tokens", type=int, default=10000)
+    parser.add_argument("--max-output-tokens", type=int, default=2048)
     parser.add_argument("--wall-time-seconds", type=float, default=900)
     parser.add_argument("--final-billing-wait-seconds", type=float, default=900)
     parser.add_argument("--env-file", type=Path)
@@ -292,7 +317,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         if not policies or len(set(policies)) != len(policies):
             raise ValueError("--policies must list distinct policy names")
         task = TaskSpec.load(args.task)
-        config = TaskRunConfig(args.model, args.pi_bin, max_requests=args.max_requests,
+        config = TaskRunConfig(args.model, args.pi_bin, context_window=args.context_window,
+                               max_output_tokens=args.max_output_tokens, reserve_tokens=args.reserve_tokens,
+                               max_requests=args.max_requests,
                                wall_time_s=args.wall_time_seconds, billing_wait_s=5,
                                accept_inline_cost=not args.no_inline_cost)
         config.validate()
@@ -313,6 +340,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
         parser.error(str(exc))
     plan = {"task": task.task_id, "policies": policies, "repeats": args.repeats, "concurrency": args.concurrency,
+            "context_window": config.context_window, "reserve_tokens": config.reserve_tokens,
+            "max_output_tokens": config.max_output_tokens,
+            "auto_compaction_threshold_tokens": config.context_window - config.reserve_tokens,
             "attempts": len(policies) * args.repeats, "provider_a": args.provider_a,
             "provider_b": args.provider_b, "max_usd": str(args.max_usd),
             "max_requests": config.max_requests, "wall_time_s": config.wall_time_s}
@@ -328,6 +358,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     (output / "manifest.json").write_text(json.dumps({
         "created": utc_now(), **plan, "model": args.model,
         "task_spec_sha256": sha256_file(task.spec_path), "task_seed_sha256": task.seed_sha256(),
+        "task_hidden_sha256": task.hidden_sha256(),
         "adaptive_config": str(args.adaptive_config) if args.adaptive_config else None,
         "adaptive_config_sha256": sha256_file(args.adaptive_config) if args.adaptive_config else None,
         "switch_after": args.switch_after, "concurrency": args.concurrency,

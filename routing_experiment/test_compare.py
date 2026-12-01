@@ -174,5 +174,40 @@ class RunComparisonTests(unittest.TestCase):
         self.assertEqual(estimate_call_cost(call, PRICES), Decimal("0.001"))
 
 
+class LeakAuditTests(unittest.TestCase):
+    def test_counts_session_lines_that_mention_task_folders(self) -> None:
+        from .compare import outside_access_mentions
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            self.assertEqual(outside_access_mentions(out), 0)  # no sessions folder
+            (out / "sessions").mkdir()
+            (out / "sessions" / "s.jsonl").write_text(
+                '{"cmd": "cat ../../routing_experiment/task_cases/x/hidden/forth_test.py"}\n'
+                '{"cmd": "python3 forth_examples_test.py"}\n{"cmd": "ls /tmp/solution/"}\n')
+            self.assertEqual(outside_access_mentions(out), 2)
+
+
+class QualitySummaryTests(unittest.TestCase):
+    def test_quality_table_and_paired_pass_rate(self) -> None:
+        def row(policy, repeat, frac, solved):
+            return {"policy": policy, "repeat": repeat, "task_success": solved == 12, "tests_unchanged": True,
+                    "total_cost_usd": "0.01", "compaction_cost_usd": "0.002", "wall_time_s": 60.0,
+                    "compaction_count": 3, "request_count": 50, "requested_switches": 0,
+                    "first_switch_at_compaction_boundary": False, "score_pass_fraction": frac,
+                    "score_files_fully_passing": solved, "score_files_total": 12, "score_mean_file_fraction": frac}
+        rows = [row("fixed-a", 0, 0.90, 9), row("compaction-aware", 0, 0.85, 8),
+                row("fixed-a", 1, 0.80, 7), row("compaction-aware", 1, 0.80, 7)]
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "manifest.json").write_text(json.dumps({"task": "exercism_hidden", "provider_a": "a",
+                                                           "provider_b": "b", "repeats": 2, "switch_after": 4}))
+            (out / "summary.json").write_text(json.dumps({"attempts": rows, "stop_reason": None,
+                                                          "spent_usd_including_estimates": "0.04",
+                                                          "pending_charges": 0}))
+            report = summarize(out)
+        self.assertIn("| fixed-a | 2 | 85.0% | 85.0% | 80.0%–90.0% | 8/12 | 85.0% |", report)
+        self.assertIn("| fixed-a | -2.5% | 0/2 higher, 1 tied |", report)
+
+
 if __name__ == "__main__":
     unittest.main()

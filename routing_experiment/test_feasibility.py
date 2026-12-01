@@ -94,6 +94,15 @@ class FeasibilityTests(unittest.TestCase):
                     probe.tool_probe()
             self.assertEqual(len(attempts), 1)
             self.assertNotIn("secret must", path.read_text())
+        client.chat = lambda body: (_ for _ in ()).throw(RuntimeError("OpenRouter HTTP 429 for POST"))
+        with tempfile.TemporaryDirectory() as directory:  # only the status code of our own error format is kept
+            path = Path(directory) / "probe.jsonl"
+            with Journal(path) as journal:
+                with self.assertRaises(RuntimeError):
+                    Probes(client, journal, "same/model", endpoint(), 256).tool_probe()
+            finished = [json.loads(l) for l in path.read_text().splitlines() if '"request_finished"' in l]
+            self.assertEqual(finished[0]["http_status"], 429)
+            self.assertNotIn("for POST", path.read_text())
             self.assertEqual(len(pending_requests([path])), 1)
 
     def test_missing_billing_stays_pending_and_wrong_model_is_detected(self):

@@ -8,12 +8,14 @@ ignored results directory; summaries contain metadata only.
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import os
 import secrets
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from dataclasses import dataclass
@@ -33,6 +35,24 @@ from .telemetry import Journal, utc_now
 BRIDGE = Path(__file__).with_name("pi-compaction.ts")
 MODELS_TEMPLATE = Path(__file__).with_name("pi-models.example.json")
 TOOLS = "read,bash,edit,write"
+# Hidden tests are copied here, in a scratch copy of the workspace, only when grading.
+HIDDEN_DIR = "_hidden"
+SCORE_SENTINEL = "@@SCORE@@ "
+# Runs one test module and prints counts; executed in a subprocess so agent code that
+# hangs or crashes on import only costs that module's tests.
+SCORE_RUNNER = """
+import os, sys
+sys.path.append(os.getcwd())  # after the stdlib (python3 -I), so agent files cannot shadow it
+import io, json, unittest
+suite = unittest.defaultTestLoader.loadTestsFromName(sys.argv[1])
+def flat(s):
+    for t in s:
+        yield from (flat(t) if isinstance(t, unittest.TestSuite) else [t])
+load_failed = any(type(t).__name__ == "_FailedTest" for t in flat(suite))  # e.g. an import error
+result = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)
+print(%r + json.dumps({"ran": result.testsRun, "failures": len(result.failures), "load_failed": load_failed,
+                       "errors": len(result.errors), "skipped": len(result.skipped)}))
+""" % SCORE_SENTINEL
 
 
 def sha256_file(path: Path) -> str:
@@ -46,6 +66,10 @@ class TaskSpec:
     check: tuple[str, ...]
     seed: Path
     spec_path: Path
+    # Optional: tests the agent never sees, overlaid into a scratch copy for grading.
+    hidden: Path | None = None
+    # Optional: glob (relative to the graded tree) of test files to score one by one.
+    score_tests: str | None = None
 
     @classmethod
     def load(cls, path: Path) -> TaskSpec:
@@ -63,16 +87,32 @@ class TaskSpec:
             raise ValueError("task seed must be a directory beside the task spec")
         if any(p.is_symlink() for p in seed.rglob("*")):
             raise ValueError("task seed may not contain symlinks")
-        return cls(task_id, prompt, tuple(check), seed, path)
+        hidden = None
+        if raw.get("hidden_tests") is not None:
+            hidden = (path.parent / raw["hidden_tests"]).resolve()
+            if (not hidden.is_relative_to(path.parent) or not hidden.is_dir() or hidden == seed
+                    or hidden.is_relative_to(seed) or any(p.is_symlink() for p in hidden.rglob("*"))):
+                raise ValueError("hidden_tests must be a symlink-free directory beside the task spec, outside seed")
+        score = raw.get("score_tests")
+        if score is not None and (not isinstance(score, str) or not score or Path(score).is_absolute() or ".." in score):
+            raise ValueError("score_tests must be a relative glob")
+        return cls(task_id, prompt, tuple(check), seed, path, hidden, score)
 
     def seed_sha256(self) -> str:
-        digest = hashlib.sha256()
-        for path in sorted(p for p in self.seed.rglob("*") if p.is_file()):
-            digest.update(str(path.relative_to(self.seed)).encode())
-            digest.update(b"\0")
-            digest.update(path.read_bytes())
-            digest.update(b"\0")
-        return digest.hexdigest()
+        return tree_sha256(self.seed)
+
+    def hidden_sha256(self) -> str | None:
+        return tree_sha256(self.hidden) if self.hidden else None
+
+
+def tree_sha256(root: Path) -> str:
+    digest = hashlib.sha256()
+    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+        digest.update(str(path.relative_to(root)).encode())
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
 
 
 @dataclass(frozen=True)
@@ -88,6 +128,8 @@ class TaskRunConfig:
     # Use the cost each response carries instead of waiting for the delayed /generation
     # lookup. Calibration keeps this off: only the lookup confirms provider and model.
     accept_inline_cost: bool = False
+    # Time for the task's check command after the agent stops (per-file scoring has its own timeouts).
+    grade_timeout_s: float = 60
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
 
     def validate(self) -> None:
@@ -161,19 +203,77 @@ def pi_environment(agent_dir: Path, token: str, run_id: str, gateway_origin: str
 
 
 def check_task(task: TaskSpec, project: Path, timeout_s: float) -> dict[str, Any]:
+    """Pass/fail from the task's check command, plus a per-file score when the task
+    declares score_tests. With hidden tests, both run in a scratch copy of the
+    workspace with the hidden tests overlaid, so the agent's tree is never changed."""
+    if task.hidden is None:
+        return _check_in(task, project, timeout_s)
+    with tempfile.TemporaryDirectory(prefix="hidden-check-") as tmp:
+        graded = Path(tmp) / "work"
+        shutil.copytree(project, graded, symlinks=True, ignore=shutil.ignore_patterns(".pi", "__pycache__"))
+        target = graded / HIDDEN_DIR
+        if target.is_symlink() or target.is_file():
+            target.unlink()
+        elif target.exists():
+            shutil.rmtree(target)  # inside our own scratch copy only
+        shutil.copytree(task.hidden, target)
+        return _check_in(task, graded, timeout_s)
+
+
+def _check_in(task: TaskSpec, root: Path, timeout_s: float) -> dict[str, Any]:
     start = time.monotonic()
+    env = {k: v for k, v in os.environ.items() if k != "OPENROUTER_API_KEY"}
     try:
-        result = subprocess.run(task.check, cwd=project, capture_output=True,
-                                timeout=max(0.1, timeout_s), check=False,
-                                env={k: v for k, v in os.environ.items() if k != "OPENROUTER_API_KEY"})
-        return {"passed": result.returncode == 0, "exit_code": result.returncode,
-                "timed_out": False, "duration_s": time.monotonic() - start}
+        result = subprocess.run(task.check, cwd=root, capture_output=True,
+                                timeout=max(0.1, timeout_s), check=False, env=env)
+        out = {"passed": result.returncode == 0, "exit_code": result.returncode,
+               "timed_out": False, "duration_s": time.monotonic() - start}
     except subprocess.TimeoutExpired:
-        return {"passed": False, "exit_code": None, "timed_out": True,
-                "duration_s": time.monotonic() - start}
+        out = {"passed": False, "exit_code": None, "timed_out": True, "duration_s": time.monotonic() - start}
     except OSError:
-        return {"passed": False, "exit_code": None, "timed_out": False,
-                "duration_s": time.monotonic() - start, "error_type": "OSError"}
+        out = {"passed": False, "exit_code": None, "timed_out": False,
+               "duration_s": time.monotonic() - start, "error_type": "OSError"}
+    if task.score_tests:
+        out["score"] = score_tests(root, task.score_tests, env)
+    return out
+
+
+def count_test_methods(path: Path) -> int:
+    """Tests defined in a file, counted statically so an import failure still has a denominator."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return sum(isinstance(node, ast.FunctionDef) and node.name.startswith("test")
+               for cls in tree.body if isinstance(cls, ast.ClassDef) for node in cls.body)
+
+
+def score_tests(root: Path, pattern: str, env: Mapping[str, str], per_file_timeout_s: float = 10) -> dict[str, Any]:
+    by_file: dict[str, dict[str, Any]] = {}
+    for path in sorted(root.glob(pattern)):
+        total = count_test_methods(path)
+        module = ".".join(path.relative_to(root).with_suffix("").parts)
+        row: dict[str, Any] = {"total": total, "passed": 0, "outcome": "import_or_crash"}
+        try:
+            result = subprocess.run(["python3", "-I", "-c", SCORE_RUNNER, module], cwd=root, capture_output=True,
+                                    text=True, timeout=per_file_timeout_s, check=False, env=dict(env))
+            lines = [l for l in result.stdout.splitlines() if l.startswith(SCORE_SENTINEL)]
+            if lines:
+                counts = json.loads(lines[-1][len(SCORE_SENTINEL):])
+                if not counts.get("load_failed"):
+                    passed = counts["ran"] - counts["failures"] - counts["errors"] - counts["skipped"]
+                    row.update(passed=max(0, min(total, passed)), outcome="ran")
+        except subprocess.TimeoutExpired:
+            row["outcome"] = "timeout"
+        by_file[path.stem] = row
+    total = sum(r["total"] for r in by_file.values())
+    passed = sum(r["passed"] for r in by_file.values())
+    return {
+        "tests_total": total, "tests_passed": passed,
+        "pass_fraction": passed / total if total else None,
+        "files_total": len(by_file),
+        "files_fully_passing": sum(r["total"] > 0 and r["passed"] == r["total"] for r in by_file.values()),
+        "mean_file_fraction": (sum(r["passed"] / r["total"] for r in by_file.values() if r["total"])
+                               / sum(1 for r in by_file.values() if r["total"])) if any(r["total"] for r in by_file.values()) else None,
+        "by_file": by_file,
+    }
 
 
 def verify_task_starts_failing(task: TaskSpec, timeout_s: float = 30) -> None:
@@ -326,12 +426,12 @@ class TaskRunner:
             finally:
                 server.shutdown()
                 server.server_close()
-        remaining = deadline - time.monotonic()
-        if remaining > 0:
-            check = check_task(self.task, project, min(30, remaining))
-        elif pi_error_type is None:
+        if deadline - time.monotonic() <= 0 and pi_error_type is None:
             pi_error_type = "TimeoutError"
+        # Agent time only; grading runs after, on its own budget, so a run that hit the
+        # wall-time limit is still graded on the work it did (partial credit).
         wall_time_s = time.monotonic() - start
+        check = check_task(self.task, project, self.config.grade_timeout_s)
         pending = pending_requests([journals / "gateway.jsonl"], accept_inline=self.config.accept_inline_cost)
         if any(row.get("generation_id") for row in pending.values()):
             time.sleep(self.config.billing_wait_s)
