@@ -85,6 +85,9 @@ class TaskRunConfig:
     wall_time_s: float = 180
     max_requests: int = 18
     billing_wait_s: float = 10
+    # Use the cost each response carries instead of waiting for the delayed /generation
+    # lookup. Calibration keeps this off: only the lookup confirms provider and model.
+    accept_inline_cost: bool = False
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
 
     def validate(self) -> None:
@@ -191,20 +194,38 @@ def summarize_attempt(out: Path, *, task_id: str, policy: str, wall_time_s: floa
         if row.get("event") != "request_finished":
             continue
         bill = billing.get(row["request_id"], {})
+        # A failed request that never got a generation ID (e.g. an immediate HTTP 521
+        # from the upstream) has nothing to look up, so it can never resolve. Treat it as
+        # unbilled instead of pending forever. Assumption: OpenRouter bills by generation.
+        no_generation = (row.get("status") != "completed" and not row.get("generation_id")
+                         and bill.get("cost_usd") is None and row.get("inline_cost_usd") is None)
+        # Prefer the /generation lookup when it resolved; otherwise use the cost and
+        # provider the response itself carried.
+        cost = bill.get("cost_usd") if bill.get("cost_usd") is not None else row.get("inline_cost_usd")
+        if no_generation:
+            status = "no_generation"
+        elif bill.get("billing_status") == "resolved" or cost is None:
+            status = bill.get("billing_status", "pending")
+        else:
+            status = "inline"
         calls.append({
             "request_id": row["request_id"], "kind": row.get("kind"),
             "compaction_id": row.get("compaction_id"),
             "first_post_compaction": row.get("first_post_compaction"),
             "status": row.get("status"), "requested_provider": row.get("requested_provider"),
-            "actual_provider": bill.get("actual_provider"), "actual_model": bill.get("actual_model"),
+            "actual_provider": bill.get("actual_provider") or row.get("inline_provider"),
+            "actual_model": bill.get("actual_model"),
             "prompt_tokens": row.get("prompt_tokens"), "cached_tokens": row.get("cached_tokens"),
             "cache_write_tokens": row.get("cache_write_tokens"),
             "completion_tokens": row.get("completion_tokens"),
-            "cost_usd": bill.get("cost_usd"), "billing_status": bill.get("billing_status", "pending"),
+            "cost_usd": cost, "billing_status": status,
+            "inline_cost_usd": row.get("inline_cost_usd"), "billed_cost_usd": bill.get("cost_usd"),
+            "generation_id": row.get("generation_id"), "http_status": row.get("http_status"),
             "response_time_s": row.get("response_time_s"),
             "first_delta_s": row.get("first_delta_s"),
         })
-    costs = [call["cost_usd"] for call in calls]
+    billable = [call for call in calls if call["billing_status"] != "no_generation"]
+    costs = [call["cost_usd"] for call in billable]
     total_cost = (str(sum((Decimal(str(value)) for value in costs), Decimal(0)))
                   if costs and all(value is not None for value in costs) else None)
     successful_compactions = [row for row in rows if row.get("event") == "pi_event" and row.get("pi_event") == "succeeded"]
@@ -216,7 +237,8 @@ def summarize_attempt(out: Path, *, task_id: str, policy: str, wall_time_s: floa
         "compaction_count": len(successful_compactions),
         "first_post_compaction_count": sum(bool(row.get("first_post_compaction")) for row in decisions),
         "request_count": len(calls), "failed_request_count": sum(call["status"] != "completed" for call in calls),
-        "pending_charge_count": sum(call["cost_usd"] is None for call in calls),
+        "pending_charge_count": sum(call["cost_usd"] is None for call in billable),
+        "unbilled_failed_request_count": len(calls) - len(billable),
         "total_cost_usd": total_cost,
         "actual_models": sorted({str(call["actual_model"]) for call in calls if call["actual_model"]}),
         "actual_providers": sorted({str(call["actual_provider"]) for call in calls if call["actual_provider"]}),
@@ -304,7 +326,7 @@ class TaskRunner:
         elif pi_error_type is None:
             pi_error_type = "TimeoutError"
         wall_time_s = time.monotonic() - start
-        pending = pending_requests([journals / "gateway.jsonl"])
+        pending = pending_requests([journals / "gateway.jsonl"], accept_inline=self.config.accept_inline_cost)
         if any(row.get("generation_id") for row in pending.values()):
             time.sleep(self.config.billing_wait_s)
             reconcile_pending(out, client, "auto-01")

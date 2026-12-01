@@ -1,0 +1,61 @@
+{
+  "attempts": [
+    {
+      "provider_tag": "crusoe/fp8",
+      "task_success": true,
+      "compaction_count": 3,
+      "remaining_agent_calls_after_first_compaction": 14,
+      "median_agent_output_tokens": 109.0,
+      "first_post_cached_tokens": 512,
+      "first_post_prompt_tokens": 3261,
+      "total_cost_usd": "0.012294715",
+      "wall_time_s": 46.73207029199693,
+      "request_count": 23,
+      "pending_charge_count": 0,
+      "failed_request_count": 0,
+      "pi_error_type": null,
+      "request_limit_reached": false,
+      "actual_models": [
+        "deepseek/deepseek-v4.1-flash-20261017"
+      ],
+      "actual_providers": [
+        "Crusoe"
+      ],
+      "expected_provider_name": "Crusoe",
+      "provider_identity_ok": true,
+      "repeat": 0,
+      "arm": "A",
+      "summary_path": "attempts/r00-A/summary.json"
+    },
+    {
+      "provider_tag": "deepinfra/fp8/flex",
+      "task_success": true,
+      "compaction_count": 3,
+      "remaining_agent_calls_after_first_compaction": 19,
+      "median_agent_output_tokens": 96.0,
+      "first_post_cached_tokens": 1536,
+      "first_post_prompt_tokens": 2586,
+      "total_cost_usd": null,
+      "wall_time_s": 98.50911666697357,
+      "request_count": 31,
+      "pending_charge_count": 2,
+      "failed_request_count": 2,
+      "pi_error_type": null,
+      "request_limit_reached": false,
+      "actual_models": [
+        "deepseek/deepseek-v4.1-flash-20261017"
+      ],
+      "actual_providers": [
+        "DeepInfra"
+      ],
+      "expected_provider_name": "DeepInfra",
+      "provider_identity_ok": true,
+      "repeat": 0,
+      "arm": "B",
+      "summary_path": "attempts/r00-B/summary.json"
+    }
+  ],
+  "stop_reason": "pending_billing",
+  "same_actual_model_across_attempts": true,
+  "resolved_total_cost_usd": null
+}

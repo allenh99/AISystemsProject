@@ -62,6 +62,37 @@ class FixedPolicy:
         return RoutingDecision(self.provider, self.name, "fixed_provider")
 
 
+class SwitchAtRequestPolicy:
+    """Timing control: switch A -> B after a fixed number of agent requests.
+
+    It makes the same one-way switch as the compaction-aware policy but at a
+    preset request count, ignoring compaction. Comparing the two isolates the
+    claim that a compaction boundary is the cheapest moment to switch.
+    """
+
+    name = "switch_at_request"
+
+    def __init__(self, from_provider: str, to_provider: str, switch_after: int) -> None:
+        if not from_provider or not to_provider or from_provider == to_provider:
+            raise ValueError("switch-at-request needs two different providers")
+        if type(switch_after) is not int or switch_after < 1:
+            raise ValueError("switch_after must be a positive integer")
+        self.from_provider, self.to_provider, self.switch_after = from_provider, to_provider, switch_after
+        self.agent_requests = 0
+        self._lock = threading.Lock()
+
+    def choose(self, request: RequestInfo, state: RoutingState) -> RoutingDecision:
+        with self._lock:
+            switched = self.agent_requests >= self.switch_after
+            if request.kind == "agent":
+                self.agent_requests += 1
+            seen = self.agent_requests
+        provider = self.to_provider if switched else self.from_provider
+        return RoutingDecision(provider, self.name,
+                               "after_switch_point" if switched else "before_switch_point",
+                               estimates={"agent_requests_seen": seen, "switch_after": self.switch_after})
+
+
 @dataclass(frozen=True)
 class NativeStickyPolicy:
     """Delegate to OpenRouter's own routing and sticky sessions.

@@ -12,7 +12,7 @@ from .openrouter import OpenRouterClient
 from .telemetry import Journal, billing_fields
 
 
-def pending_requests(paths: list[Path]) -> dict[str, dict[str, Any]]:
+def pending_requests(paths: list[Path], accept_inline: bool = False) -> dict[str, dict[str, Any]]:
     requests: dict[str, dict[str, Any]] = {}
     resolved: set[str] = set()
     for path in paths:
@@ -33,6 +33,10 @@ def pending_requests(paths: list[Path]) -> dict[str, dict[str, Any]]:
                 if row.get(key) is not None:
                     state[key] = row[key]
             if row.get("billing_status") == "resolved" and row.get("cost_usd") is not None:
+                resolved.add(request_id)
+            # The response already carried the exact charge: nothing to wait for (opt-in,
+            # because only the /generation lookup confirms the served provider and model).
+            if accept_inline and row.get("event") == "request_finished" and row.get("inline_cost_usd") is not None:
                 resolved.add(request_id)
     return {key: row for key, row in requests.items() if key not in resolved}
 

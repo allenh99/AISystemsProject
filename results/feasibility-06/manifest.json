@@ -1,0 +1,197 @@
+{
+  "created_at": "2026-12-01T04:46:39.188794+00:00",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "executed": true,
+  "snapshot_source": "live",
+  "endpoints": [
+    {
+      "name": "Crusoe | deepseek/deepseek-v4.1-flash-20261017",
+      "model_id": "deepseek/deepseek-v4.1-flash-1017",
+      "model_name": "DeepSeek: DeepSeek V4.1 Flash 1017",
+      "context_length": 1048576,
+      "pricing": {
+        "prompt": "0.0000001885",
+        "completion": "0.00000078",
+        "input_cache_read": "0.00000000455",
+        "discount": 0.35
+      },
+      "provider_name": "Crusoe",
+      "tag": "crusoe/fp8",
+      "service_tier": null,
+      "quantization": "fp8",
+      "max_completion_tokens": 943718,
+      "max_prompt_tokens": null,
+      "supported_parameters": [
+        "reasoning",
+        "include_reasoning",
+        "max_tokens",
+        "temperature",
+        "top_p",
+        "stop",
+        "frequency_penalty",
+        "presence_penalty",
+        "seed",
+        "min_p",
+        "repetition_penalty",
+        "top_k",
+        "logit_bias",
+        "response_format",
+        "structured_outputs",
+        "tools",
+        "tool_choice",
+        "reasoning_effort"
+      ],
+      "supports_tool_choice": {
+        "none": true,
+        "auto": true,
+        "required": true,
+        "function": true
+      },
+      "status": 0,
+      "uptime_last_30m": 100,
+      "uptime_last_5m": 100,
+      "uptime_last_1d": 100,
+      "supports_implicit_caching": true,
+      "native_tools": {},
+      "supports_voice_cloning": false,
+      "supports_multiple_audio_references": false,
+      "supports_image_reference": false,
+      "supports_diarization": false,
+      "latency_last_30m": {
+        "p50": 620,
+        "p75": 849,
+        "p90": 1201.9000000000005,
+        "p99": 3262.540000000001
+      },
+      "throughput_last_30m": {
+        "p50": 187,
+        "p75": 137,
+        "p90": 96,
+        "p99": 48
+      },
+      "perf_last_30m_by_workload": {
+        "text_generation": {
+          "latency": {
+            "p50": 620,
+            "p75": 849,
+            "p90": 1201.9000000000005,
+            "p99": 3262.540000000001
+          },
+          "throughput": {
+            "p50": 187,
+            "p75": 137,
+            "p90": 96,
+            "p99": 48
+          },
+          "request_count": 33637
+        }
+      }
+    },
+    {
+      "name": "DeepInfra | deepseek/deepseek-v4.1-flash-20261017",
+      "model_id": "deepseek/deepseek-v4.1-flash-1017",
+      "model_name": "DeepSeek: DeepSeek V4.1 Flash 1017",
+      "context_length": 1048576,
+      "pricing": {
+        "prompt": "0.0000000784",
+        "completion": "0.0000002352",
+        "input_cache_read": "0.000000002352",
+        "discount": 0.51
+      },
+      "provider_name": "DeepInfra",
+      "tag": "deepinfra/fp8/flex",
+      "service_tier": "flex",
+      "quantization": "fp8",
+      "max_completion_tokens": 393216,
+      "max_prompt_tokens": null,
+      "supported_parameters": [
+        "reasoning",
+        "include_reasoning",
+        "max_tokens",
+        "temperature",
+        "top_p",
+        "stop",
+        "frequency_penalty",
+        "presence_penalty",
+        "repetition_penalty",
+        "top_k",
+        "seed",
+        "min_p",
+        "logit_bias",
+        "response_format",
+        "structured_outputs",
+        "tools",
+        "tool_choice",
+        "reasoning_effort"
+      ],
+      "supports_tool_choice": {
+        "none": true,
+        "auto": true,
+        "required": true,
+        "function": true
+      },
+      "status": 0,
+      "uptime_last_30m": 100,
+      "uptime_last_5m": 100,
+      "uptime_last_1d": 100,
+      "supports_implicit_caching": true,
+      "native_tools": {},
+      "supports_voice_cloning": false,
+      "supports_multiple_audio_references": false,
+      "supports_image_reference": false,
+      "supports_diarization": false,
+      "latency_last_30m": {
+        "p50": 1177,
+        "p75": 2095,
+        "p90": 5212.600000000002,
+        "p99": 9060.990000000002
+      },
+      "throughput_last_30m": {
+        "p50": 78,
+        "p75": 61,
+        "p90": 40,
+        "p99": 14
+      },
+      "perf_last_30m_by_workload": {
+        "text_generation": {
+          "latency": {
+            "p50": 1177,
+            "p75": 2095,
+            "p90": 5212.600000000002,
+            "p99": 9060.990000000002
+          },
+          "throughput": {
+            "p50": 78,
+            "p75": 61,
+            "p90": 40,
+            "p99": 14
+          },
+          "request_count": 34608
+        }
+      }
+    }
+  ],
+  "compatibility": {
+    "crusoe/fp8": {
+      "context": "pass",
+      "output_limit": "pass",
+      "parameters": "pass",
+      "prices": "pass"
+    },
+    "deepinfra/fp8/flex": {
+      "context": "pass",
+      "output_limit": "pass",
+      "parameters": "pass",
+      "prices": "pass"
+    }
+  },
+  "probe_settings": {
+    "min_context": 32768,
+    "max_tokens": 256,
+    "prefix_chars": 40000,
+    "repeats": 1,
+    "cache_requests": 3,
+    "cache_control": null
+  },
+  "maximum_planned_requests": 10
+}

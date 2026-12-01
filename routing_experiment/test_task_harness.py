@@ -11,7 +11,8 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
-from .calibration import DEFAULT_TASK, attempt_metrics, planning_estimate, validate_feasibility
+from .calibration import (DEFAULT_TASK, attempt_metrics, invalidating_failures, planning_estimate,
+                          validate_feasibility)
 from .policy import FixedPolicy, RecentLatencyPolicy, RequestInfo, RoutingState
 from .task_harness import (RequestLimitPolicy, TaskRunConfig, TaskSpec, check_task,
                            pi_environment, summarize_attempt, verify_task_starts_failing,
@@ -129,6 +130,60 @@ class TaskHarnessTests(unittest.TestCase):
             metrics = attempt_metrics(summary, "a")
             self.assertEqual(metrics["remaining_agent_calls_after_first_compaction"], 1)
             self.assertEqual(metrics["first_post_cached_tokens"], 20)
+
+    def test_inline_cost_fills_in_until_the_lookup_resolves(self) -> None:
+        from .reconcile import pending_requests
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "journals").mkdir()
+            with Journal(out / "journals" / "gateway.jsonl") as journal:
+                journal.write("request_finished", request_id="r1", kind="agent", status="completed",
+                              generation_id="g1", inline_cost_usd="0.0003", inline_provider="Crusoe")
+                journal.write("request_finished", request_id="r2", kind="compaction", status="completed",
+                              generation_id="g2", inline_cost_usd=None)
+                journal.write("request_finished", request_id="r3", kind="agent", status="completed",
+                              generation_id="g3", inline_cost_usd="0.0001")
+                journal.write("billing", request_id="r3", cost_usd="0.00011", actual_provider="DeepInfra",
+                              actual_model="m-dated", billing_status="resolved")
+            path = out / "journals" / "gateway.jsonl"
+            self.assertEqual(set(pending_requests([path])), {"r1", "r2"})  # default: the lookup decides
+            self.assertEqual(set(pending_requests([path], accept_inline=True)), {"r2"})
+            summary = summarize_attempt(out, task_id="t", policy="fixed", wall_time_s=1,
+                                        check={"passed": True}, pi_error_type=None, request_limit_reached=False)
+            r1, r2, r3 = summary["calls"]
+            self.assertEqual((r1["cost_usd"], r1["billing_status"], r1["actual_provider"], r1["actual_model"]),
+                             ("0.0003", "inline", "Crusoe", None))
+            self.assertEqual((r2["cost_usd"], r2["billing_status"]), (None, "pending"))
+            self.assertEqual((r3["cost_usd"], r3["billing_status"], r3["inline_cost_usd"]),
+                             ("0.00011", "resolved", "0.0001"))  # the lookup wins when both exist
+            self.assertEqual((summary["pending_charge_count"], summary["total_cost_usd"]), (1, None))
+
+    def test_failed_request_without_generation_is_unbilled_not_pending(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "journals").mkdir()
+            with Journal(out / "journals" / "gateway.jsonl") as journal:
+                journal.write("request_finished", request_id="r1", kind="agent", status="upstream_error",
+                              http_status=521, generation_id=None, requested_provider="b")
+                journal.write("request_finished", request_id="r2", kind="agent", status="completed",
+                              generation_id="g2", requested_provider="b", prompt_tokens=10, completion_tokens=1)
+                journal.write("billing", request_id="r2", cost_usd="0.001", billing_status="resolved")
+                # A failed request that did get a generation ID can still be billed: keep it pending.
+                journal.write("request_finished", request_id="r3", kind="agent", status="incomplete",
+                              generation_id="g3", requested_provider="b")
+            summary = summarize_attempt(out, task_id="t", policy="fixed", wall_time_s=1,
+                                        check={"passed": True}, pi_error_type=None, request_limit_reached=False)
+            self.assertEqual([c["billing_status"] for c in summary["calls"]], ["no_generation", "resolved", "pending"])
+            self.assertEqual((summary["pending_charge_count"], summary["unbilled_failed_request_count"],
+                              summary["failed_request_count"], summary["total_cost_usd"]), (1, 1, 2, None))
+            (out / "billing").mkdir()
+            with Journal(out / "billing" / "final-01.jsonl") as journal:
+                journal.write("billing", request_id="r3", cost_usd="0.0005", billing_status="resolved")
+            summary = summarize_attempt(out, task_id="t", policy="fixed", wall_time_s=1,
+                                        check={"passed": True}, pi_error_type=None, request_limit_reached=False)
+            self.assertEqual((summary["pending_charge_count"], summary["total_cost_usd"]), (0, "0.0015"))
+            metrics = attempt_metrics(summary, "b")
+            self.assertEqual(invalidating_failures(metrics), 1)  # r3 is not an unbilled failure
 
     def test_feasibility_accepts_one_observed_revision_but_not_missing_checks(self) -> None:
         endpoints = [{"tag": tag, "pricing": {"prompt": "0.000001", "completion": "0.000002"}}

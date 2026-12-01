@@ -75,10 +75,16 @@ def attempt_metrics(summary: Mapping[str, Any], provider_tag: str) -> dict[str, 
         "request_count": summary["request_count"],
         "pending_charge_count": summary["pending_charge_count"],
         "failed_request_count": summary["failed_request_count"],
+        "unbilled_failed_request_count": summary.get("unbilled_failed_request_count", 0),
         "pi_error_type": summary["pi_error_type"],
         "request_limit_reached": summary["request_limit_reached"],
         "actual_models": summary["actual_models"], "actual_providers": summary["actual_providers"],
     }
+
+
+def invalidating_failures(metrics: Mapping[str, Any]) -> int:
+    """Failed requests other than unbilled ones with no generation (Pi retries those)."""
+    return metrics["failed_request_count"] - metrics.get("unbilled_failed_request_count", 0)
 
 
 def load_key(env_file: Path | None) -> str | None:
@@ -188,7 +194,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             else:
                 spent += Decimal(metrics["total_cost_usd"])
             if not stop_reason and (metrics["pi_error_type"] or metrics["request_limit_reached"] or
-                                    metrics["failed_request_count"] or not metrics["compaction_count"] or
+                                    invalidating_failures(metrics) or not metrics["compaction_count"] or
                                     not metrics["task_success"] or not metrics["provider_identity_ok"]):
                 stop_reason = "attempt_invalid_for_calibration"
             (output / "summary.json").write_text(json.dumps({
@@ -207,7 +213,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     (output / "summary.json").write_text(json.dumps(report_out, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in report_out.items() if k != "attempts"}, indent=2))
     if stop_reason or len(attempts) != args.repeats * 2 or not same_model or any(
-        a["pi_error_type"] or a["pending_charge_count"] or a["failed_request_count"] or
+        a["pi_error_type"] or a["pending_charge_count"] or invalidating_failures(a) or
         not a["task_success"] or not a["compaction_count"] or not a["provider_identity_ok"] for a in attempts
     ):
         raise SystemExit(1)

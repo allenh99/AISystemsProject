@@ -321,6 +321,18 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(set(observer.first), {"text", "reasoning"})
         self.assertEqual(observer.parse_errors, 0)
 
+    def test_observer_keeps_inline_cost_and_provider_from_the_final_chunk(self):
+        observer = StreamObserver(time.monotonic())
+        observer.feed(sse({"id": "gen-1", "provider": "DeepInfra", "choices": [{"delta": {"content": "x"}}]}))
+        observer.feed(sse({"id": "gen-1", "choices": [], "usage": {
+            "prompt_tokens": 10, "completion_tokens": 2, "cost": 0.0002877771,
+            "prompt_tokens_details": {"cached_tokens": 4}}}))
+        self.assertEqual((observer.inline_provider, observer.usage["inline_cost_usd"], observer.usage["cached_tokens"]),
+                         ("DeepInfra", "0.0002877771", 4))
+        bare = StreamObserver(time.monotonic())
+        bare.feed(sse({"id": "gen-2", "usage": {"prompt_tokens": 1, "cost": True}}))
+        self.assertEqual((bare.inline_provider, bare.usage["inline_cost_usd"]), (None, None))
+
     def test_stream_is_byte_identical_and_routes_are_pinned(self):
         with running_gateway() as (gateway, upstream, path):
             body = {"model": "same/model", "messages": [{"role": "user", "content": "private prompt"}],

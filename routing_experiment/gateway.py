@@ -34,6 +34,7 @@ class StreamObserver:
         self.buffer = b""
         self.data: list[bytes] = []
         self.generation_id: str | None = None
+        self.inline_provider: str | None = None
         self.usage: dict[str, Any] = usage_fields(None)
         self.first: dict[str, float] = {}
         self.last_delta_s: float | None = None
@@ -44,6 +45,8 @@ class StreamObserver:
     def observe(self, event: dict[str, Any]) -> None:
         if isinstance(event.get("id"), str):
             self.generation_id = event["id"]
+        if isinstance(event.get("provider"), str):  # upstream name, when OpenRouter sends it
+            self.inline_provider = event["provider"]
         if isinstance(event.get("usage"), dict):
             self.usage = usage_fields(event["usage"])
         if event.get("error"):
@@ -376,6 +379,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 except Exception as exc:  # a learning policy must never break journaling
                     server.journal.write("policy_observe_error", **common, error_type=type(exc).__name__)
             server.journal.write("request_finished", **common, generation_id=observer.generation_id,
+                inline_provider=observer.inline_provider,
                 status=status, http_status=http_status, error_type=error_type,
                 dispatch_s=dispatch_s, first_byte_s=first_byte_s,
                 first_delta_s=first_delta_s,

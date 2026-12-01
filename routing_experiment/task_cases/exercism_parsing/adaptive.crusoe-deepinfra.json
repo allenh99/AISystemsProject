@@ -1,0 +1,129 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "from_provider": "crusoe/fp8",
+  "to_provider": "deepinfra/fp8/flex",
+  "margin_usd": "0.00008",
+  "tokens_per_byte": "0.269",
+  "turns": [
+    {
+      "input_delta_tokens": 0,
+      "output_tokens": 270,
+      "stay_cached_fraction": "0.280",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.000",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 419,
+      "output_tokens": 155,
+      "stay_cached_fraction": "0.757",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.859",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 1192,
+      "output_tokens": 118,
+      "stay_cached_fraction": "0.808",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.957",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 520,
+      "output_tokens": 257,
+      "stay_cached_fraction": "0.552",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.755",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 1883,
+      "output_tokens": 154,
+      "stay_cached_fraction": "0.579",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.785",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 649,
+      "output_tokens": 182,
+      "stay_cached_fraction": "0.556",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.792",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 858,
+      "output_tokens": 158,
+      "stay_cached_fraction": "0.527",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.776",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 1364,
+      "output_tokens": 101,
+      "stay_cached_fraction": "0.844",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.754",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 1758,
+      "output_tokens": 101,
+      "stay_cached_fraction": "0.380",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.934",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 3077,
+      "output_tokens": 158,
+      "stay_cached_fraction": "0.547",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.897",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 2053,
+      "output_tokens": 153,
+      "stay_cached_fraction": "0.802",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.483",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 1911,
+      "output_tokens": 105,
+      "stay_cached_fraction": "0.651",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.987",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 2101,
+      "output_tokens": 154,
+      "stay_cached_fraction": "0.951",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.986",
+      "switch_cache_write_fraction": "0.000"
+    }
+  ],
+  "prices": {
+    "crusoe/fp8": {
+      "uncached_input": "0.0000001885",
+      "cached_read": "0.00000000455",
+      "cache_write": "0.0000001885",
+      "output": "0.00000078",
+      "request": "0"
+    },
+    "deepinfra/fp8/flex": {
+      "uncached_input": "0.0000000784",
+      "cached_read": "0.000000002352",
+      "cache_write": "0.0000000784",
+      "output": "0.0000002352",
+      "request": "0"
+    }
+  }
+}
