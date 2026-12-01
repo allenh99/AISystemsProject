@@ -12,13 +12,17 @@ import argparse
 import json
 import os
 import statistics
+import time
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 from uuid import uuid4
 
+from .openrouter import OpenRouterClient
+from .phase1 import reconcile_pending
 from .policy import FixedPolicy
-from .task_harness import TaskRunConfig, TaskRunner, TaskSpec, sha256_file, verify_task_starts_failing
+from .task_harness import (TaskRunConfig, TaskRunner, TaskSpec, sha256_file, summarize_attempt,
+                           verify_task_starts_failing)
 from .telemetry import utc_now
 
 DEFAULT_TASK = Path(__file__).with_name("task_cases") / "config_limit" / "task.json"
@@ -87,6 +91,46 @@ def invalidating_failures(metrics: Mapping[str, Any]) -> int:
     return metrics["failed_request_count"] - metrics.get("unbilled_failed_request_count", 0)
 
 
+def identity_ok(metrics: Mapping[str, Any], expected_name: str | None) -> bool:
+    return bool(expected_name and metrics["actual_providers"] == [expected_name])
+
+
+def attempt_problem(metrics: Mapping[str, Any]) -> bool:
+    """True if the attempt can't be used. Provider identity comes from the billing
+    lookup, so it is only judged once no charge is pending."""
+    return bool(metrics["pi_error_type"] or metrics["request_limit_reached"] or invalidating_failures(metrics)
+                or not metrics["compaction_count"] or not metrics["task_success"]
+                or (not metrics["pending_charge_count"] and not metrics["provider_identity_ok"]))
+
+
+def settle_billing(output: Path, attempts: list[dict[str, Any]], reconcile: Callable[[Path, str], Any],
+                   wait_s: float, *, poll_s: float = 30, sleep: Callable[[float], None] = time.sleep,
+                   clock: Callable[[], float] = time.monotonic, log: Callable[[str], None] = print) -> None:
+    """One billing reconcile for the whole calibration instead of a wait after every
+    attempt: look up every pending charge now, then every poll_s until wait_s passes.
+    Reconciled attempts point summary_path at summary-reconciled.json."""
+    deadline, round_ = clock() + wait_s, 0
+    while any(a["pending_charge_count"] for a in attempts):
+        if round_:
+            if clock() >= deadline:
+                return
+            sleep(poll_s)
+        round_ += 1
+        for a in [a for a in attempts if a["pending_charge_count"]]:
+            location = (output / a["summary_path"]).parent
+            reconcile(location, f"final-{round_:02d}")
+            old = json.loads((location / "summary.json").read_text(encoding="utf-8"))
+            new = summarize_attempt(location, task_id=old["task_id"], policy=old["policy"],
+                                    wall_time_s=old["wall_time_s"], check=old["check"],
+                                    pi_error_type=old["pi_error_type"],
+                                    request_limit_reached=old["request_limit_reached"])
+            (location / "summary-reconciled.json").write_text(json.dumps(new, indent=2) + "\n", encoding="utf-8")
+            a.update(attempt_metrics(new, a["provider_tag"]))
+            a["provider_identity_ok"] = identity_ok(a, a["expected_provider_name"])
+            a["summary_path"] = str(location.relative_to(output) / "summary-reconciled.json")
+        log(f"billing round {round_}: {sum(a['pending_charge_count'] for a in attempts)} charges still pending")
+
+
 def load_key(env_file: Path | None) -> str | None:
     key = os.environ.get("OPENROUTER_API_KEY")
     if key or env_file is None:
@@ -111,7 +155,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--reserve-tokens", type=int, default=10000)
     parser.add_argument("--wall-time-seconds", type=float, default=180)
     parser.add_argument("--max-requests", type=int, default=18)
-    parser.add_argument("--billing-wait-seconds", type=float, default=10)
+    parser.add_argument("--billing-wait-seconds", type=float, default=5,
+                        help="Wait after each attempt before its first billing lookup")
+    parser.add_argument("--final-billing-wait-seconds", type=float, default=600,
+                        help="After all attempts, keep looking up pending charges for up to this long")
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--max-pilot-usd", type=Decimal, default=Decimal("0.20"),
                         help="Stop between attempts if the resolved total reaches this amount")
@@ -183,19 +230,17 @@ def main(argv: Sequence[str] | None = None) -> None:
             metrics = attempt_metrics(result, tag)
             expected_name = endpoints[tag].get("provider_name")
             metrics["expected_provider_name"] = expected_name
-            metrics["provider_identity_ok"] = bool(expected_name and metrics["actual_providers"] == [expected_name])
+            metrics["provider_identity_ok"] = identity_ok(metrics, expected_name)
             metrics.update(repeat=repeat, arm=label,
                            summary_path=str(location.relative_to(output) / "summary.json"))
             attempts.append(metrics)
             print(f"{location.name}: success={metrics['task_success']} compactions={metrics['compaction_count']} "
                   f"requests={metrics['request_count']} cost_usd={metrics['total_cost_usd']}", flush=True)
-            if metrics["total_cost_usd"] is None:
-                stop_reason = "pending_billing"
-            else:
-                spent += Decimal(metrics["total_cost_usd"])
-            if not stop_reason and (metrics["pi_error_type"] or metrics["request_limit_reached"] or
-                                    invalidating_failures(metrics) or not metrics["compaction_count"] or
-                                    not metrics["task_success"] or not metrics["provider_identity_ok"]):
+            # Billing usually lags a few minutes; settle it once at the end. Until then
+            # count a pending attempt at its conservative uncached planning estimate.
+            spent += (Decimal(metrics["total_cost_usd"]) if metrics["total_cost_usd"] is not None
+                      else Decimal(planning_estimate(config, endpoints, (tag,), 1)))
+            if attempt_problem(metrics):
                 stop_reason = "attempt_invalid_for_calibration"
             (output / "summary.json").write_text(json.dumps({
                 "attempts": attempts, "stop_reason": stop_reason,
@@ -205,6 +250,14 @@ def main(argv: Sequence[str] | None = None) -> None:
                 break
         if stop_reason:
             break
+    settle_billing(output, attempts, lambda location, label: reconcile_pending(location, OpenRouterClient(key), label),
+                   args.final_billing_wait_seconds)
+    if all(a["total_cost_usd"] is not None for a in attempts):
+        spent = sum((Decimal(a["total_cost_usd"]) for a in attempts), Decimal(0))
+    if not stop_reason and any(a["pending_charge_count"] for a in attempts):
+        stop_reason = "pending_billing"
+    if not stop_reason and any(attempt_problem(a) for a in attempts):
+        stop_reason = "attempt_invalid_for_calibration"
     same_model = (len({model for attempt in attempts for model in attempt["actual_models"]}) == 1
                   and bool(attempts))
     report_out = {"attempts": attempts, "stop_reason": stop_reason,

@@ -118,6 +118,46 @@ class RunComparisonTests(unittest.TestCase):
             self.assertLessEqual(result["spent_usd"], Decimal("0.012"))
             self.assertEqual(len(result["attempts"]), 2)
 
+    def test_parallel_runs_overlap_use_own_markers_and_reserve_in_flight_budget(self) -> None:
+        import threading
+        from .calibration import DEFAULT_TASK
+        task = TaskSpec.load(DEFAULT_TASK)
+        make = lambda name: build_policy(name, "a", "b", adaptive_config=None, model="m", switch_after=2)
+        base = self.fake_attempt(task, {"fixed": 0.001, "fixed-b": 0.0002, "switch_at_request": 0.0005})
+        barrier, lock, markers, live, peak = threading.Barrier(3, timeout=5), threading.Lock(), [], [0], [0]
+        def run(policy, initial, out, marker):
+            with lock:
+                markers.append(marker)
+                live[0] += 1
+                peak[0] = max(peak[0], live[0])
+                first_wave = len(markers) <= 3
+            if first_wave:
+                barrier.wait()  # raises BrokenBarrierError unless three attempts really run at once
+            try:
+                return base(policy, initial, out, marker)
+            finally:
+                with lock:
+                    live[0] -= 1
+        with tempfile.TemporaryDirectory() as tmp:
+            result = run_comparison(policies=["fixed-a", "fixed-b", "switch-at-request"], repeats=2,
+                                    make_policy=make, run_attempt=run, task=task, prices=PRICES, output=Path(tmp),
+                                    max_usd=Decimal("1"), initial_reserve_usd=Decimal("0.001"), concurrency=3,
+                                    log=lambda _: None)
+            self.assertEqual(peak[0], 3)
+            self.assertEqual(len(set(markers)), 6)  # one marker per attempt in parallel
+            self.assertEqual([(a["repeat"], a["policy"]) for a in result["attempts"]],
+                             [(0, "fixed-a"), (0, "fixed-b"), (0, "switch-at-request"),
+                              (1, "fixed-b"), (1, "switch-at-request"), (1, "fixed-a")])
+            self.assertFalse(any("error" in a for a in result["attempts"]))
+
+        with tempfile.TemporaryDirectory() as tmp:  # three reserves fit under the cap; nothing more launches
+            result = run_comparison(policies=["fixed-a"], repeats=6, make_policy=make,
+                                    run_attempt=self.fake_attempt(task, {"fixed": 0.001}), task=task, prices=PRICES,
+                                    output=Path(tmp), max_usd=Decimal("0.012"), initial_reserve_usd=Decimal("0.004"),
+                                    concurrency=3, log=lambda _: None)
+            self.assertEqual((len(result["attempts"]), result["stop_reason"]), (3, "budget_reserve_exceeded"))
+            self.assertLessEqual(result["spent_usd"], Decimal("0.012"))
+
     def test_errors_are_recorded_and_unknown_routes_use_the_dearer_price(self) -> None:
         from .calibration import DEFAULT_TASK
         task = TaskSpec.load(DEFAULT_TASK)
@@ -129,6 +169,7 @@ class RunComparisonTests(unittest.TestCase):
                                     prices=PRICES, output=Path(tmp), max_usd=Decimal("1"),
                                     initial_reserve_usd=Decimal("0.01"), log=lambda _: None)
             self.assertIn("pi crashed", result["attempts"][0]["error"])
+            self.assertEqual(result["spent_usd"], Decimal("0.01"))  # unknown spend: charged its reserve
         call = {"requested_provider": None, "prompt_tokens": 1000, "cached_tokens": 0, "completion_tokens": 0}
         self.assertEqual(estimate_call_cost(call, PRICES), Decimal("0.001"))
 

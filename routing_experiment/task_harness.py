@@ -128,6 +128,9 @@ class RequestLimitPolicy:
             observe(provider, outcome)
 
 
+PI_MAX_RETRIES = 6
+
+
 def write_pi_config(agent_dir: Path, project: Path, model: str, base_url: str,
                     context_window: int, max_output_tokens: int, reserve_tokens: int) -> None:
     """Use native Pi compaction with zero retained recent tokens, for every policy."""
@@ -142,6 +145,9 @@ def write_pi_config(agent_dir: Path, project: Path, model: str, base_url: str,
     settings.mkdir(exist_ok=True)
     (settings / "settings.json").write_text(json.dumps({
         "compaction": {"enabled": True, "keepRecentTokens": 0, "reserveTokens": reserve_tokens},
+        # Pi's default (3 retries from 2 s) gives up after about 15 s; one run died on a
+        # burst of 429s that way. 6 retries back off 2+4+8+16+32+60 s, about 2 minutes.
+        "retry": {"enabled": True, "maxRetries": PI_MAX_RETRIES, "baseDelayMs": 2000},
     }, indent=2) + "\n", encoding="utf-8")
 
 
@@ -296,7 +302,7 @@ class TaskRunner:
                                    model=self.config.model, provider=initial_provider,
                                    policy=limiter, run_id=run_id, token=token,
                                    require_compaction_events=True)
-            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
             thread.start()
             try:
                 origin = f"http://127.0.0.1:{server.server_port}"

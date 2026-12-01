@@ -86,6 +86,11 @@ class Upstream(BaseHTTPRequestHandler):
             pass
 
 
+# serve_forever() checks for shutdown every 0.5 s by default; with two servers per
+# test that wait dominated the suite (about 20 s -> 3 s).
+POLL_S = 0.02
+
+
 @contextmanager
 def running_gateway(mode="normal", provider="alpha", billing_gate=None, policy=None, require_events=False):
     with tempfile.TemporaryDirectory() as directory:
@@ -93,7 +98,7 @@ def running_gateway(mode="normal", provider="alpha", billing_gate=None, policy=N
         with ThreadingHTTPServer(("127.0.0.1", 0), Upstream) as upstream, Journal(path) as journal:
             upstream.mode, upstream.calls, upstream.delays = mode, [], {}
             upstream.release = threading.Event()
-            thread = threading.Thread(target=upstream.serve_forever)
+            thread = threading.Thread(target=upstream.serve_forever, kwargs={"poll_interval": POLL_S})
             thread.start()
             client = OpenRouterClient("upstream-secret", base_url=f"http://127.0.0.1:{upstream.server_port}/api/v1", timeout_s=3)
             def metadata(generation_id):
@@ -105,7 +110,7 @@ def running_gateway(mode="normal", provider="alpha", billing_gate=None, policy=N
                 with GatewayServer(("127.0.0.1", 0), client=client, journal=journal, model="same/model",
                                    provider=provider, run_id="run-one", token="local-secret", policy=policy,
                                    require_compaction_events=require_events) as gateway:
-                    worker = threading.Thread(target=gateway.serve_forever)
+                    worker = threading.Thread(target=gateway.serve_forever, kwargs={"poll_interval": POLL_S})
                     worker.start()
                     try:
                         yield gateway, upstream, path

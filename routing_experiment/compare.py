@@ -11,7 +11,9 @@ workspace behind a fresh gateway, under one policy:
                      requests, ignoring compaction (timing control)
   sticky             OpenRouter's sticky routing restricted to A and B
 
-Policy order rotates each repeat. The budget cap uses resolved charges when
+Policy order rotates each repeat. --concurrency N runs up to N attempts at
+once, each with its own task marker; the budget then reserves money for every
+attempt in flight. The budget cap uses resolved charges when
 available and a token-based estimate (uncached input + cache reads + output at
 list prices) while charges are pending, so it holds even when billing lags.
 Pending charges are reconciled once at the end, without replaying requests.
@@ -23,6 +25,7 @@ import argparse
 import json
 import statistics
 import time
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
@@ -147,41 +150,76 @@ def aggregate(attempts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 def run_comparison(*, policies: Sequence[str], repeats: int, make_policy: Callable[[str], tuple[RoutingPolicy, str | None]],
                    run_attempt: Callable[[RoutingPolicy, str | None, Path, str], dict[str, Any]],
                    task: TaskSpec, prices: Mapping[str, Mapping[str, Any]], output: Path,
-                   max_usd: Decimal, initial_reserve_usd: Decimal,
+                   max_usd: Decimal, initial_reserve_usd: Decimal, concurrency: int = 1,
                    log: Callable[[str], None] = print) -> dict[str, Any]:
-    attempts: list[dict[str, Any]] = []
+    """Run every (repeat, policy) attempt, up to `concurrency` at a time.
+
+    Attempts launch in rotated order. Each launch reserves max(initial reserve,
+    2x the dearest attempt so far); nothing launches unless resolved spend plus
+    every in-flight reserve plus the new one fits under max_usd. Sequentially
+    (concurrency 1) the repeat's attempts share one task marker, as before; in
+    parallel each attempt gets its own marker, so simultaneous runs never share
+    a prompt prefix beyond the system prompt. An attempt that raises is recorded
+    and charged its reserve, since what it spent is unknown.
+    """
+    if concurrency < 1:
+        raise ValueError("concurrency must be at least 1")
+    jobs = [(repeat, name) for repeat in range(repeats)
+            for name in list(policies[repeat % len(policies):]) + list(policies[:repeat % len(policies)])]
+    repeat_markers: dict[int, str] = {}
+    attempts: list[tuple[int, dict[str, Any]]] = []
     spent, worst = Decimal(0), Decimal(0)
     stop_reason = None
-    for repeat in range(repeats):
-        marker = uuid4().hex[:12]
-        order = list(policies[repeat % len(policies):]) + list(policies[:repeat % len(policies)])
-        for name in order:
-            reserve = max(initial_reserve_usd, 2 * worst)
-            if spent + reserve > max_usd:
-                stop_reason = "budget_reserve_exceeded"
+    in_flight: dict[Future, tuple[int, str, int, str | None, Path, Decimal]] = {}
+
+    def record(index: int, row: dict[str, Any]) -> None:
+        attempts.append((index, row))
+        attempts.sort(key=lambda item: item[0])
+        write_summary(output, [r for _, r in attempts], stop_reason, spent)
+
+    with ThreadPoolExecutor(max_workers=concurrency) as pool:
+        next_job = 0
+        while in_flight or (next_job < len(jobs) and not stop_reason):
+            while next_job < len(jobs) and not stop_reason and len(in_flight) < concurrency:
+                reserve = max(initial_reserve_usd, 2 * worst)
+                if spent + sum(job[5] for job in in_flight.values()) + reserve > max_usd:
+                    if not in_flight:
+                        stop_reason = "budget_reserve_exceeded"
+                    break  # otherwise wait for an attempt to finish and free its reserve
+                repeat, name = jobs[next_job]
+                marker = (repeat_markers.setdefault(repeat, uuid4().hex[:12]) if concurrency == 1
+                          else uuid4().hex[:12])
+                policy, initial = make_policy(name)
+                location = output / "attempts" / f"r{repeat:02d}-{name}"
+                future = pool.submit(run_attempt, policy, initial, location, marker)
+                in_flight[future] = (next_job, name, repeat, initial, location, reserve)
+                next_job += 1
+            if not in_flight:
                 break
-            policy, initial = make_policy(name)
-            location = output / "attempts" / f"r{repeat:02d}-{name}"
-            try:
-                summary = run_attempt(policy, initial, location, marker)
-            except Exception as exc:  # record and continue; never replay the attempt
-                attempts.append({"policy": name, "repeat": repeat, "error": f"{type(exc).__name__}: {exc}"[:300]})
-                log(f"{location.name}: error {type(exc).__name__}")
-                continue
-            cost = attempt_spend(summary, prices)
-            spent += cost
-            worst = max(worst, cost)
-            row = {"policy": name, "repeat": repeat, **attempt_metrics(summary, initial or "sticky"),
-                   **routing_metrics(location, summary), "tests_unchanged": tests_unchanged(task, location / "work"),
-                   "spend_used_for_budget_usd": str(cost), "summary_path": str(location.relative_to(output) / "summary.json")}
-            attempts.append(row)
-            log(f"{location.name}: success={row['task_success']} switches={row['requested_switches']} "
-                f"compactions={row['compaction_count']} requests={row['request_count']} "
-                f"cost={row['total_cost_usd'] or f'~{cost:.6f} (pending)'} spent~{spent:.4f}")
-            write_summary(output, attempts, stop_reason, spent)
-        if stop_reason:
-            break
-    return {"attempts": attempts, "stop_reason": stop_reason, "spent_usd": spent}
+            done, _ = wait(in_flight, return_when=FIRST_COMPLETED)
+            for future in done:
+                index, name, repeat, initial, location, reserve = in_flight.pop(future)
+                try:
+                    summary = future.result()
+                except Exception as exc:  # record and continue; never replay the attempt
+                    spent += reserve
+                    record(index, {"policy": name, "repeat": repeat, "spend_used_for_budget_usd": str(reserve),
+                                   "error": f"{type(exc).__name__}: {exc}"[:300]})
+                    log(f"{location.name}: error {type(exc).__name__}")
+                    continue
+                cost = attempt_spend(summary, prices)
+                spent += cost
+                worst = max(worst, cost)
+                row = {"policy": name, "repeat": repeat, **attempt_metrics(summary, initial or "sticky"),
+                       **routing_metrics(location, summary), "tests_unchanged": tests_unchanged(task, location / "work"),
+                       "spend_used_for_budget_usd": str(cost), "summary_path": str(location.relative_to(output) / "summary.json")}
+                record(index, row)
+                log(f"{location.name}: success={row['task_success']} switches={row['requested_switches']} "
+                    f"compactions={row['compaction_count']} requests={row['request_count']} "
+                    f"cost={row['total_cost_usd'] or f'~{cost:.6f} (pending)'} spent~{spent:.4f}")
+    rows = [r for _, r in attempts]
+    write_summary(output, rows, stop_reason, spent)
+    return {"attempts": rows, "stop_reason": stop_reason, "spent_usd": spent}
 
 
 def write_summary(output: Path, attempts: list[dict[str, Any]], stop_reason: str | None, spent: Decimal) -> None:
@@ -244,6 +282,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--env-file", type=Path)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--execute", action="store_true", help="Send billable model requests")
+    parser.add_argument("--concurrency", type=int, default=1,
+                        help="Attempts to run at once (1 = sequential, as in comparison-01/02)")
     parser.add_argument("--no-inline-cost", action="store_true",
                         help="Wait for the /generation lookup instead of using the cost in each response")
     args = parser.parse_args(argv)
@@ -256,8 +296,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                                wall_time_s=args.wall_time_seconds, billing_wait_s=5,
                                accept_inline_cost=not args.no_inline_cost)
         config.validate()
-        if args.repeats < 1 or args.max_usd <= 0 or args.initial_reserve_usd <= 0:
-            raise ValueError("repeats, max-usd and initial-reserve-usd must be positive")
+        if args.repeats < 1 or args.max_usd <= 0 or args.initial_reserve_usd <= 0 or args.concurrency < 1:
+            raise ValueError("repeats, concurrency, max-usd and initial-reserve-usd must be positive")
         manifest = json.loads(args.feasibility_manifest.read_text(encoding="utf-8"))
         report = json.loads(args.feasibility_report.read_text(encoding="utf-8"))
         endpoints = validate_feasibility(manifest, report, args.model, args.provider_a, args.provider_b)
@@ -272,7 +312,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         verify_task_starts_failing(task)
     except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
         parser.error(str(exc))
-    plan = {"task": task.task_id, "policies": policies, "repeats": args.repeats,
+    plan = {"task": task.task_id, "policies": policies, "repeats": args.repeats, "concurrency": args.concurrency,
             "attempts": len(policies) * args.repeats, "provider_a": args.provider_a,
             "provider_b": args.provider_b, "max_usd": str(args.max_usd),
             "max_requests": config.max_requests, "wall_time_s": config.wall_time_s}
@@ -290,16 +330,17 @@ def main(argv: Sequence[str] | None = None) -> None:
         "task_spec_sha256": sha256_file(task.spec_path), "task_seed_sha256": task.seed_sha256(),
         "adaptive_config": str(args.adaptive_config) if args.adaptive_config else None,
         "adaptive_config_sha256": sha256_file(args.adaptive_config) if args.adaptive_config else None,
-        "switch_after": args.switch_after,
+        "switch_after": args.switch_after, "concurrency": args.concurrency,
         "feasibility_manifest_sha256": sha256_file(args.feasibility_manifest),
         "feasibility_report_sha256": sha256_file(args.feasibility_report),
     }, indent=2) + "\n", encoding="utf-8")
     runner = TaskRunner(task, config, key)
     result = run_comparison(policies=policies, repeats=args.repeats, make_policy=make_policy,
                             run_attempt=runner.run, task=task, prices=prices, output=output,
-                            max_usd=args.max_usd, initial_reserve_usd=args.initial_reserve_usd)
+                            max_usd=args.max_usd, initial_reserve_usd=args.initial_reserve_usd,
+                            concurrency=args.concurrency)
     reconcile_all(output, result["attempts"], OpenRouterClient(key), task, prices, args.final_billing_wait_seconds)
-    spent = sum((Decimal(a["spend_used_for_budget_usd"]) for a in result["attempts"] if "error" not in a), Decimal(0))
+    spent = sum((Decimal(a["spend_used_for_budget_usd"]) for a in result["attempts"]), Decimal(0))
     write_summary(output, result["attempts"], result["stop_reason"], spent)
     summary = json.loads((output / "summary.json").read_text(encoding="utf-8"))
     print(json.dumps({"stop_reason": summary["stop_reason"], "spent_usd": summary["spent_usd_including_estimates"],

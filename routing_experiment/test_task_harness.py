@@ -11,8 +11,8 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
-from .calibration import (DEFAULT_TASK, attempt_metrics, invalidating_failures, planning_estimate,
-                          validate_feasibility)
+from .calibration import (DEFAULT_TASK, attempt_metrics, attempt_problem, invalidating_failures,
+                          planning_estimate, settle_billing, validate_feasibility)
 from .policy import FixedPolicy, RecentLatencyPolicy, RequestInfo, RoutingState
 from .task_harness import (RequestLimitPolicy, TaskRunConfig, TaskSpec, check_task,
                            pi_environment, summarize_attempt, verify_task_starts_failing,
@@ -79,6 +79,7 @@ class TaskHarnessTests(unittest.TestCase):
             settings = json.loads((work / ".pi" / "settings.json").read_text())
             self.assertEqual(settings["compaction"], {"enabled": True, "keepRecentTokens": 0,
                                                       "reserveTokens": 10000})
+            self.assertEqual(settings["retry"], {"enabled": True, "maxRetries": 6, "baseDelayMs": 2000})
             models = json.loads((root / "agent" / "models.json").read_text())
             self.assertEqual(models["providers"]["openrouter"]["modelOverrides"]["vendor/model"],
                              {"contextWindow": 16384, "maxTokens": 2048})
@@ -130,6 +131,46 @@ class TaskHarnessTests(unittest.TestCase):
             metrics = attempt_metrics(summary, "a")
             self.assertEqual(metrics["remaining_agent_calls_after_first_compaction"], 1)
             self.assertEqual(metrics["first_post_cached_tokens"], 20)
+
+    def test_calibration_settles_billing_once_at_the_end(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            location = output / "attempts" / "r00-B"
+            (location / "journals").mkdir(parents=True)
+            with Journal(location / "journals" / "gateway.jsonl") as journal:
+                journal.write("pi_event", pi_event="succeeded", compaction_id="c1")
+                journal.write("request_finished", request_id="r1", kind="agent", status="completed",
+                              generation_id="g1", requested_provider="b", first_post_compaction=True,
+                              prompt_tokens=10, completion_tokens=1)
+            summary = summarize_attempt(location, task_id="t", policy="fixed", wall_time_s=1,
+                                        check={"passed": True}, pi_error_type=None, request_limit_reached=False)
+            (location / "summary.json").write_text(json.dumps(summary))
+            attempt = {**attempt_metrics(summary, "b"), "expected_provider_name": "DeepInfra",
+                       "provider_identity_ok": False, "summary_path": "attempts/r00-B/summary.json"}
+            self.assertFalse(attempt_problem(attempt))  # identity is not judged while billing is pending
+            rounds, sleeps = [], []
+            def reconcile(loc: Path, label: str) -> None:
+                rounds.append(label)
+                if len(rounds) == 2:  # the lookup resolves on the second round
+                    (loc / "billing").mkdir(exist_ok=True)
+                    with Journal(loc / "billing" / f"{label}.jsonl") as journal:
+                        journal.write("billing", request_id="r1", cost_usd="0.004", actual_provider="DeepInfra",
+                                      actual_model="m", billing_status="resolved")
+            settle_billing(output, [attempt], reconcile, wait_s=100, poll_s=30, sleep=sleeps.append,
+                           clock=lambda: 0.0, log=lambda _: None)
+            self.assertEqual((rounds, sleeps), (["final-01", "final-02"], [30]))
+            self.assertEqual((attempt["total_cost_usd"], attempt["pending_charge_count"]), ("0.004", 0))
+            self.assertTrue(attempt["provider_identity_ok"])
+            self.assertEqual(attempt["summary_path"], "attempts/r00-B/summary-reconciled.json")
+            self.assertTrue((location / "summary-reconciled.json").exists())
+
+            shutil.rmtree(location / "billing")  # never resolves: stops once the wait has passed
+            attempt.update(pending_charge_count=1, summary_path="attempts/r00-B/summary.json")
+            times = iter([0.0, 50.0, 200.0])
+            rounds.clear()
+            settle_billing(output, [attempt], lambda loc, label: rounds.append(label), wait_s=100,
+                           sleep=lambda _: None, clock=lambda: next(times), log=lambda _: None)
+            self.assertEqual(rounds, ["final-01", "final-02"])
 
     def test_inline_cost_fills_in_until_the_lookup_resolves(self) -> None:
         from .reconcile import pending_requests
