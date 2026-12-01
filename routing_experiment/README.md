@@ -718,11 +718,19 @@ harness is standard-library Python; the agent is the Pi CLI.
 
 1. Install Python 3.13 and Node 22, then the Pi version these results used:
    `npm install -g @earendil-works/pi-coding-agent@1.6.0` (check with `pi --version`).
-2. Clone the branch: `git clone -b routing-baselines https://github.com/allenh99/AISystemsProject.git`.
+   The results were produced on Python 3.13. The harness is standard library
+   only, so newer versions (Homebrew may install 3.15) should work; if a test
+   fails only there, rerun it with `python3.13` (`brew install python@3.13`).
+2. Clone the branch and move into it; every command below runs from the repo root:
+   `git clone -b routing-baselines https://github.com/allenh99/AISystemsProject.git`, then
+   `cd AISystemsProject`.
 3. Copy `.env` (one line, `OPENROUTER_API_KEY=...`) into the repo root by hand,
    for example with AirDrop or a password manager. It is gitignored; never commit it.
-4. Check the install offline (no requests, about 10 seconds):
+4. Check the install offline (no requests, about 10 seconds), from the repo root:
    `python3 -m unittest discover -s routing_experiment -t .`
+   It should end with `OK (skipped=3)`. If it says
+   `Start directory is not importable: 'routing_experiment'`, you are not in the
+   repo root: `cd` into `AISystemsProject` and run it again.
 5. Dry-run first, then add `--execute`. Keep long runs alive across sleep and
    disconnects: start a `tmux` session, and run the pipeline under
    `caffeinate -i` so the Mac does not sleep mid-run.
