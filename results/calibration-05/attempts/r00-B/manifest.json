@@ -1,0 +1,25 @@
+{
+  "created": "2026-12-01T03:41:48.270331+00:00",
+  "run_id": "ledger_multi_fix-fixed-bdd95196c8f6",
+  "task_id": "ledger_multi_fix",
+  "task_spec_sha256": "b36e6a48dab2580d022f8e433c0a39120e2deca9b4b5111ed57af46a3e204fac",
+  "task_seed_sha256": "69d5f51d5114cc9d9eab4ae943b3394b0fa01cb56a7eb4a70586ef4f51e7ced6",
+  "prompt_sha256": "032e5ca6973f34ea045413b54761c221c0bb24dbabcf954f8ccd100e801fc86a",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "policy": "fixed",
+  "initial_provider": "pearl-research/fp8",
+  "pi_bin": "pi",
+  "bridge_sha256": "82b3d9c217a95a1260d50d5b5bcf7f5a6e1939956f63ce88c3a01ed35d55fc1c",
+  "tools": "read,bash,edit,write",
+  "thinking": "off",
+  "compaction": {
+    "strategy": "pi-default",
+    "enabled": true,
+    "keepRecentTokens": 0,
+    "reserveTokens": 10000,
+    "effectiveContextWindow": 16384
+  },
+  "max_output_tokens": 2048,
+  "wall_time_limit_s": 420.0,
+  "model_request_limit": 40
+}

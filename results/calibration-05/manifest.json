@@ -1,0 +1,20 @@
+{
+  "created": "2026-12-01T03:36:44.600353+00:00",
+  "task_id": "ledger_multi_fix",
+  "task_spec_sha256": "b36e6a48dab2580d022f8e433c0a39120e2deca9b4b5111ed57af46a3e204fac",
+  "task_seed_sha256": "69d5f51d5114cc9d9eab4ae943b3394b0fa01cb56a7eb4a70586ef4f51e7ced6",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "provider_a": "deepinfra/fp8/flex",
+  "provider_b": "pearl-research/fp8",
+  "feasibility_manifest_sha256": "d67bde0126ac3713be24f9fca1a7cd8c20665f35e7c68007f490ce9f3c490295",
+  "feasibility_report_sha256": "abe772dead85725924e9728610291d4b5f19afbfef964762b8ff7789cf22756d",
+  "config": {
+    "context_window": 16384,
+    "reserve_tokens": 10000,
+    "max_output_tokens": 2048,
+    "wall_time_s": 420.0,
+    "max_requests": 40,
+    "repeats": 1,
+    "max_pilot_usd": "0.20"
+  }
+}
