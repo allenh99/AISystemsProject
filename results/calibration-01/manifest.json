@@ -1,0 +1,20 @@
+{
+  "created": "2026-11-30T23:01:26.687985+00:00",
+  "task_id": "config_limit",
+  "task_spec_sha256": "cbb90b099e299cd2cad3f4b4940ee54b17d6eec07916cdbf9c72fcce822297b5",
+  "task_seed_sha256": "91273b8a00a740c0f65afa51b0958198253abdb1b0b981ae79e02d9e52cd52fb",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "provider_a": "deepinfra/fp8/flex",
+  "provider_b": "pearl-research/fp8",
+  "feasibility_manifest_sha256": "d67bde0126ac3713be24f9fca1a7cd8c20665f35e7c68007f490ce9f3c490295",
+  "feasibility_report_sha256": "abe772dead85725924e9728610291d4b5f19afbfef964762b8ff7789cf22756d",
+  "config": {
+    "context_window": 16384,
+    "reserve_tokens": 10000,
+    "max_output_tokens": 2048,
+    "wall_time_s": 180,
+    "max_requests": 18,
+    "repeats": 1,
+    "max_pilot_usd": "0.20"
+  }
+}

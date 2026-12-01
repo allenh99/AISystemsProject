@@ -1,0 +1,25 @@
+{
+  "created": "2026-12-01T00:42:33.461927+00:00",
+  "run_id": "config_limit_split-fixed-518775082099",
+  "task_id": "config_limit_split",
+  "task_spec_sha256": "742e803f87229033db8069d0b0b77fbab5678ce86d680e50d77dc98e7b3328cc",
+  "task_seed_sha256": "5532d78c1493136d614c1b868f9d8099278f27fce94471082d740cd688fec228",
+  "prompt_sha256": "5e783a38a74f731c3eb80d4f6047829984ee4c0a61275644b31d259df91623c3",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "policy": "fixed",
+  "initial_provider": "pearl-research/fp8",
+  "pi_bin": "pi",
+  "bridge_sha256": "82b3d9c217a95a1260d50d5b5bcf7f5a6e1939956f63ce88c3a01ed35d55fc1c",
+  "tools": "read,bash,edit,write",
+  "thinking": "off",
+  "compaction": {
+    "strategy": "pi-default",
+    "enabled": true,
+    "keepRecentTokens": 0,
+    "reserveTokens": 10000,
+    "effectiveContextWindow": 16384
+  },
+  "max_output_tokens": 2048,
+  "wall_time_limit_s": 180,
+  "model_request_limit": 18
+}
