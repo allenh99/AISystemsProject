@@ -111,11 +111,12 @@ The tasks are `config_limit_split` (comparison-01) and `exercism_parsing` (compa
 - **Failed requests with no generation ID were counted as "pending billing" forever.** This is the bug that killed the first Exercism attempt.
   - They are now counted as `unbilled_failed_request_count`.
   - Calibration no longer invalidates attempts over them.
-  - There is a regression test. The suite passes: 89 tests, 3 skipped because they need optional tools.
+  - There is a regression test.
   - **Unverified assumption:** OpenRouter does not bill refused requests (521/429) that have no generation.
 - **Billing doesn't need a wait at all.** Every OpenRouter response already carries the exact cost (`usage.cost`), which matches the delayed billing lookup on 306/306 agent calls in comparison-01 (difference under $1e-9).
-  - Reading it directly would remove about 24 minutes of waiting per calibration and the 15-minute reconcile window at the end of each comparison.
-  - **Not implemented yet.** Still to check: whether compaction responses carry the same field, and whether the response names the provider.
+  - **Implemented after these runs** (commit 60513f4). Comparisons now use the inline cost and skip the billing wait (`--no-inline-cost` restores it). Calibration still waits for the lookup, because only the lookup confirms the provider and model. It now does one lookup pass at the end instead of waiting after every attempt (commit 504f7e8).
+  - Not yet seen live: whether compaction responses carry the same field, and whether responses name the provider. Where either is missing, the code falls back to the lookup.
+- **Other speedups since these runs (504f7e8):** Pi retries up to 6 times instead of 3, so short bursts of 429s don't end a run. `compare.py --concurrency N` runs attempts in parallel. None of these produced the results above.
 
 ## Caveats
 
@@ -129,6 +130,6 @@ The tasks are `config_limit_split` (comparison-01) and `exercism_parsing` (compa
 1. A **context-relative late control**: switch at about 90% of the compaction trigger. This is the real test of the timing claim. Cost about $0.10 for both tasks.
 2. Let compaction-aware also **decide at request 0** from its forecast, and at every compaction. Without that it can never match "start on B" when B is simply cheaper.
 3. Run a **near-break-even pair** (small price gap), where waiting for compaction should actually beat switching immediately. That is the scenario that argues for this policy.
-4. Implement **inline costs** to drop the billing waits.
+4. Do the next live run with the new speedups (inline costs, end-of-run calibration billing, `--concurrency 2-3`), and confirm that compaction responses carry `usage.cost`.
 
 Data: `results/comparison-01`, `results/comparison-02`, `results/calibration-10`, `results/calibration-12`, logs `results/overnight-2026-12-01.log` and `results/exercism-rerun-2026-12-01.log`. Regenerate the tables with `python3 -m routing_experiment.compare_summary results/comparison-01 results/comparison-02`.
