@@ -603,6 +603,13 @@ compaction, cache reads, output tokens, resolved cost, and wall time. The
 calibration command exercises only fixed-provider arms; the separate adaptive
 policy requires frozen forecasts from a valid pilot.
 
+`python3 -m routing_experiment.ab_summary results/calibration-04` summarizes a
+finished calibration run without making requests: per-arm cost, wall time,
+first-delta latency, output, compactions, compaction cost share, cache share,
+and mid-run cache misses, plus paired B−A differences with an exact sign test.
+`calibration-04` (5 repeats per arm, split task) found B cheaper and faster in
+4 of 5 pairs (p = 0.375). A's costliest runs were its two 3-compaction runs.
+
 Inspect the plan and fixture without sending model requests:
 
 ```sh
