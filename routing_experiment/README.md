@@ -417,6 +417,37 @@ still comes from billing. If prompt sizing fails, it stays on A and records
 `prompt_size_unavailable`; missing required prices reject the config at startup.
 No latency term is included in this version.
 
+### Multi-boundary compaction-aware routing
+
+`compaction-aware-multi` re-evaluates the route at every first agent request
+after a successful compaction. It can switch in either direction, and an
+optional `max_switches` cap limits route churn. Each decision forecasts only
+the segment through the next compaction (or the end of the run), because the
+next post-compaction boundary starts a fresh comparison. Requests between
+boundaries, including compaction requests, remain on the current provider.
+
+Its `compaction_aware_multi/v1` JSON config names two ordered `providers`, an
+`initial_provider`, prices, `tokens_per_byte`, `margin_usd`, nullable
+`max_switches`, and a nonempty `boundaries` array. Each boundary contains an
+`attempts` count and `turns`; each turn records `kind`, relative input and
+output tokens, plus `cached_fraction` and `cache_write_fraction` objects keyed
+by both provider tags. Boundary entries beyond the calibrated list reuse its
+last forecast.
+
+Derive a config from fixed-provider calibration summaries with:
+
+```sh
+python3 -m routing_experiment.derive_multi_boundary_config \
+  --calibration results/calibration-04 \
+  --feasibility-manifest results/feasibility-05/manifest.json \
+  --providers deepinfra/fp8/flex pearl-research/fp8 \
+  --tokens-per-byte 0.269 --margin-usd 0.00008 \
+  --min-attempts 2 --output multi-boundary.json
+```
+
+Run it with `--policy compaction-aware-multi --initial-provider PROVIDER_A
+--multi-config multi-boundary.json`.
+
 To run the adaptive placeholder, start the gateway in one terminal:
 
 ```sh

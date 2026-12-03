@@ -54,19 +54,22 @@ def quality_section(rows: list[dict[str, Any]], policies: list[str]) -> list[str
                    f"{min(frac):.1%}–{max(frac):.1%} | {statistics.median(files):g}/{group[0]['score_files_total']} | "
                    f"{per_cell} |")
     by = {(a["policy"], a["repeat"]): a for a in scored}
-    lines = []
-    for name in policies:
-        if name == "compaction-aware":
+    for target in ("compaction-aware", "compaction-aware-multi"):
+        if target not in policies:
             continue
-        diffs = [a["score_pass_fraction"] - by[(name, r)]["score_pass_fraction"]
-                 for (p, r), a in by.items() if p == "compaction-aware" and (name, r) in by]
-        if diffs:
-            higher = sum(d > 0 for d in diffs)
-            lines.append(f"| {name} | {statistics.median(diffs):+.1%} | {higher}/{len(diffs)} higher, "
-                         f"{sum(d == 0 for d in diffs)} tied |")
-    if lines:
-        out += ["", "Paired by repeat, compaction-aware minus baseline, hidden tests passed (positive = better):", "",
-                "| Baseline | Median diff | Count |", "|---|---|---|", *lines]
+        lines = []
+        for name in policies:
+            if name in ("compaction-aware", "compaction-aware-multi"):
+                continue
+            diffs = [a["score_pass_fraction"] - by[(name, r)]["score_pass_fraction"]
+                     for (p, r), a in by.items() if p == target and (name, r) in by]
+            if diffs:
+                higher = sum(d > 0 for d in diffs)
+                lines.append(f"| {name} | {statistics.median(diffs):+.1%} | {higher}/{len(diffs)} higher, "
+                             f"{sum(d == 0 for d in diffs)} tied |")
+        if lines:
+            out += ["", f"Paired by repeat, {target} minus baseline, hidden tests passed (positive = better):", "",
+                    "| Baseline | Median diff | Count |", "|---|---|---|", *lines]
     return out
 
 
@@ -111,24 +114,27 @@ def summarize(folder: Path) -> str:
             f"{sum(a['requested_switches'] > 0 for a in group)}/{len(group)} | "
             f"{sum(bool(a['first_switch_at_compaction_boundary']) for a in group)}/{len(group)} | "
             f"{comp_share} |")
-    out += ["", "Paired by repeat, compaction-aware minus baseline (negative = compaction-aware cheaper/faster):", "",
-            "| Baseline | Cost: median diff | Cost: sign test | Wall: median diff | Wall: sign test |",
-            "|---|---|---|---|---|"]
     by = {(a["policy"], a["repeat"]): a for a in rows}
-    for name in policies:
-        if name == "compaction-aware":
+    for target in ("compaction-aware", "compaction-aware-multi"):
+        if target not in policies:
             continue
-        cost_d, wall_d = [], []
-        for (policy, repeat), a in by.items():
-            other = by.get((name, repeat))
-            if policy != "compaction-aware" or not other:
+        out += ["", f"Paired by repeat, {target} minus baseline (negative = {target} cheaper/faster):", "",
+                "| Baseline | Cost: median diff | Cost: sign test | Wall: median diff | Wall: sign test |",
+                "|---|---|---|---|---|"]
+        for name in policies:
+            if name in ("compaction-aware", "compaction-aware-multi"):
                 continue
-            if a["total_cost_usd"] is not None and other["total_cost_usd"] is not None:
-                cost_d.append(float(a["total_cost_usd"]) - float(other["total_cost_usd"]))
-            wall_d.append(a["wall_time_s"] - other["wall_time_s"])
-        if cost_d or wall_d:
-            out.append(f"| {name} | {money(statistics.median(cost_d)) if cost_d else 'n/a'} | {sign_test(cost_d)} | "
-                       f"{statistics.median(wall_d):+.0f}s | {sign_test(wall_d)} |")
+            cost_d, wall_d = [], []
+            for (policy, repeat), a in by.items():
+                other = by.get((name, repeat))
+                if policy != target or not other:
+                    continue
+                if a["total_cost_usd"] is not None and other["total_cost_usd"] is not None:
+                    cost_d.append(float(a["total_cost_usd"]) - float(other["total_cost_usd"]))
+                wall_d.append(a["wall_time_s"] - other["wall_time_s"])
+            if cost_d or wall_d:
+                out.append(f"| {name} | {money(statistics.median(cost_d)) if cost_d else 'n/a'} | {sign_test(cost_d)} | "
+                           f"{statistics.median(wall_d):+.0f}s | {sign_test(wall_d)} |")
     out += quality_section(rows, policies)
     decisions = [a.get("adaptive_decision") for a in rows if a["policy"] == "compaction-aware"]
     reasons = [d["reason"] for d in decisions if d]

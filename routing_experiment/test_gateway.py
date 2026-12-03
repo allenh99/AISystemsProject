@@ -16,7 +16,8 @@ from .gateway import GatewayHandler, GatewayServer, StreamObserver
 from .openrouter import OpenRouterClient
 from .telemetry import Journal
 from .policy import (AdaptiveForecast, CompactionAwarePlaceholder, CompactionAwarePolicy,
-                     NativeStickyPolicy, RecentLatencyPolicy, RequestPricePolicy, RequestPrices,
+                     MultiBoundaryCompactionAwarePolicy, MultiBoundaryForecast,
+                     MultiBoundaryTurnForecast, NativeStickyPolicy, RecentLatencyPolicy, RequestPricePolicy, RequestPrices,
                      RoutingDecision, TokenPrices, TurnForecast, serialized_context_bytes)
 from .test_compaction import event, phase_headers
 from .task_harness import RequestLimitPolicy
@@ -242,6 +243,75 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(decisions[5]["reason"], "adaptive_decision_already_made")
             self.assertTrue(all(row["implemented"] for row in decisions))
         with self.assertRaisesRegex(ValueError, "initial provider"):
+            with running_gateway(provider="beta", policy=policy):
+                pass
+
+    def test_multi_boundary_policy_does_not_latch_and_journals_each_boundary(self):
+        zero = {"alpha": Decimal(0), "beta": Decimal(0)}
+        policy = MultiBoundaryCompactionAwarePolicy(
+            ("alpha", "beta"), "alpha", Decimal(1),
+            (MultiBoundaryForecast((MultiBoundaryTurnForecast("agent", 0, 0, zero, zero),), 2),
+             MultiBoundaryForecast((MultiBoundaryTurnForecast("agent", 0, 2000, zero, zero),), 2)),
+            {"alpha": TokenPrices(Decimal("0.01"), Decimal(0), Decimal(0), Decimal(0)),
+             "beta": TokenPrices(Decimal("0.001"), Decimal(0), Decimal(0), Decimal("0.01"))},
+            Decimal(0))
+        body = {"model": "same/model", "messages": [{"role": "user", "content": "x" * 1000}], "stream": True}
+        with running_gateway(policy=policy) as (gateway, upstream, path):
+            self.post_event(gateway, event("bridge_ready"))
+            for ident in ("c1", "c2"):
+                self.post_event(gateway, event("started", ident))
+                self.complete(gateway, phase_headers("compaction", ident))
+                self.post_event(gateway, event("succeeded", ident))
+                client, response = request(gateway, body.copy(), headers=phase_headers())
+                self.assertEqual(response.read(), STREAM)
+                client.close()
+            decisions = [row for row in (json.loads(line) for line in path.read_text().splitlines())
+                         if row["event"] == "routing_decision" and row["first_post_compaction"]]
+            self.assertEqual([row["requested_provider"] for row in decisions], ["beta", "alpha"])
+            self.assertEqual([row["estimates"]["boundary_index"] for row in decisions], [1, 2])
+            self.assertFalse(gateway.adaptive_decision_made)
+        with self.assertRaisesRegex(ValueError, "initial provider"):
+            with running_gateway(provider="beta", policy=policy):
+                pass
+
+
+    def test_router_sends_compaction_call_away_without_moving_agent(self):
+        from .policy import CompactionAwareRouter, CompactionAwareRouterPolicy, RouterForecast, RouterPrices, RouterPrior
+        prices = {"alpha": RouterPrices(1.0, 0.01, 10.0), "beta": RouterPrices(1.0, 1.0, 1.0)}
+        priors = {"alpha": RouterPrior(0.5, 0.6, 0.003), "beta": RouterPrior(3.0, 4.0, 0.008)}
+        core = CompactionAwareRouter(("alpha", "beta"), prices, priors, RouterForecast(150, 1500, 0.9, 600),
+                                     28000, 0.0, "alpha")
+        policy = CompactionAwareRouterPolicy(core, 0.25)
+        observed = []
+        real_observe = policy.observe
+        policy.observe = lambda provider, outcome: (observed.append((provider, outcome)), real_observe(provider, outcome))
+        big = {"model": "same/model", "messages": [{"role": "user", "content": "x" * 40000}], "stream": True}
+        with running_gateway(policy=policy) as (gateway, upstream, path):
+            self.post_event(gateway, event("bridge_ready"))
+            self.complete(gateway, phase_headers())
+            self.post_event(gateway, event("started", "c1"))
+            client, response = request(gateway, dict(big), headers=phase_headers("compaction", "c1"))
+            self.assertEqual(response.read(), STREAM)
+            client.close()
+            self.assertEqual(gateway.agent_provider, "alpha")
+            self.post_event(gateway, event("succeeded", "c1"))
+            self.complete(gateway, phase_headers())
+            self.complete(gateway, phase_headers())
+            rows = wait_rows(path, "request_finished")
+            decisions = [r for r in rows if r["event"] == "routing_decision"]
+            pinned = [(b.get("provider") or {}).get("only") for b, _ in upstream.calls]
+        self.assertEqual([d["requested_provider"] for d in decisions], ["alpha", "beta", "alpha", "alpha"])
+        self.assertEqual([d["reason"] for d in decisions][1:3], ["route_compaction_call", "stay_after_compaction"])
+        self.assertEqual([d["switched"] for d in decisions], [False] * 4)
+        self.assertEqual([d["compaction_routed_away"] for d in decisions], [False, True, False, False])
+        self.assertEqual(pinned, [["alpha"], ["beta"], ["alpha"], ["alpha"]])
+        self.assertEqual(gateway.agent_provider, "alpha")
+        provider, outcome = observed[1]
+        self.assertEqual((provider, outcome["kind"]), ("beta", "compaction"))
+        for key in ("prompt_tokens", "completion_tokens", "cached_tokens", "first_delta_s", "last_delta_s",
+                    "dispatch_s", "response_time_s"):
+            self.assertIn(key, outcome)
+        with self.assertRaisesRegex(ValueError, "start_provider"):
             with running_gateway(provider="beta", policy=policy):
                 pass
 

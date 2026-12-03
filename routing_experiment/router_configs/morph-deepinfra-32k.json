@@ -1,0 +1,47 @@
+{
+  "schema": "compaction_aware_router/v1",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "source": "results/simulate-02/simulate.json",
+  "providers": [
+    "morph/fp8",
+    "deepinfra/fp8/flex"
+  ],
+  "start_provider": "morph/fp8",
+  "lambda_usd_per_s": 1e-05,
+  "tau_s": 600.0,
+  "alpha": 0.2,
+  "threshold_tokens": 28268,
+  "cold_cached_tokens": 512,
+  "heavy_uncached_tokens": 3000,
+  "tokens_per_byte": 0.26422417923096225,
+  "forecast": {
+    "agent_output": 158.01736613603472,
+    "compaction_output": 1238.741935483871,
+    "warm_cached_frac": 0.7801063528242196,
+    "growth": 622.2541436464088
+  },
+  "prices": {
+    "morph/fp8": {
+      "input": 0.059,
+      "cached": 0.005,
+      "output": 0.52
+    },
+    "deepinfra/fp8/flex": {
+      "input": 0.0784,
+      "cached": 0.002352,
+      "output": 0.2352
+    }
+  },
+  "priors": {
+    "morph/fp8": {
+      "ttft": 0.7308123028674001,
+      "heavy_ttft": 0.7225528619169767,
+      "spt": 0.0033496292493661135
+    },
+    "deepinfra/fp8/flex": {
+      "ttft": 8.237312560683625,
+      "heavy_ttft": 8.11452612339855,
+      "spt": 0.007259490782276393
+    }
+  }
+}
