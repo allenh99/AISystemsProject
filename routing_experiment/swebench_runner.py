@@ -18,11 +18,14 @@ local token):
       --model deepseek/deepseek-v4.1-flash-1017 --gateway-provider morph/fp8 \
       --max-usd 0.12 --env-file ../.env \
       --grade --swebench-python ../.venv-swebench/bin/python
+With the compaction-aware router instead of a pinned endpoint, replace
+--gateway-provider with --router-config routing_experiment/router_configs/morph-deepinfra-32k.json.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -77,8 +80,10 @@ class RunConfig:
     grade: bool = False
     swebench_python: str | None = None
     grade_timeout_s: float = 1800
-    # Gateway mode: route through an in-process gateway pinned to this endpoint.
+    # Gateway mode: route through an in-process gateway, either pinned to one
+    # endpoint (gateway_provider) or driven by the compaction-aware router.
     gateway_provider: str | None = None
+    router_config: Path | None = None
     max_usd: Decimal | None = None
     request_bound_usd: Decimal = Decimal("0.01")
     max_requests: int = 200
@@ -176,7 +181,7 @@ def pi_command(cfg: RunConfig, session_dir: Path | None = None) -> list[str]:
     # --no-builtin-tools: the only tools are the four Docker-routed ones.
     # In gateway mode the compaction bridge reports Pi's compactions to the gateway.
     session = ["--session-dir", str(session_dir)] if session_dir else ["--no-session"]
-    bridge = ["--extension", str(BRIDGE)] if cfg.gateway_provider else []
+    bridge = ["--extension", str(BRIDGE)] if cfg.gateway_provider or cfg.router_config else []
     return [cfg.pi_bin, "--mode", "rpc", *session, "--approve", "--no-builtin-tools", "--no-mcp",
             "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files",
             "--thinking", "off", "--extension", str(EXTENSION), *bridge,
@@ -204,10 +209,10 @@ def pi_env(cfg: RunConfig, agent_dir: Path, container: str, manifest: dict,
 
 @contextmanager
 def gateway_session(cfg: RunConfig, out: Path, run_id: str, api_key: str) -> Iterator[dict[str, Any]]:
-    """An in-process gateway pinned to cfg.gateway_provider, with request and dollar limits."""
+    """An in-process gateway (pinned endpoint or router), with request and dollar limits."""
     from routing_experiment.gateway import GatewayServer
     from routing_experiment.openrouter import OpenRouterClient
-    from routing_experiment.policy import FixedPolicy
+    from routing_experiment.policy import FixedPolicy, load_router_policy
     from routing_experiment.task_harness import RequestLimitPolicy
     from routing_experiment.telemetry import Journal
 
@@ -215,13 +220,20 @@ def gateway_session(cfg: RunConfig, out: Path, run_id: str, api_key: str) -> Ite
     journals.mkdir(parents=True, exist_ok=True)
     (out / "billing").mkdir(exist_ok=True)
     journal_path = journals / "gateway.jsonl"
-    policy: Any = RequestLimitPolicy(FixedPolicy(cfg.gateway_provider), cfg.max_requests)
+    if cfg.router_config:
+        inner: Any = load_router_policy(cfg.router_config, cfg.model)
+        if inner.router.threshold != cfg.context_window - cfg.reserve_tokens:
+            raise ValueError("router config threshold_tokens must equal context_window - reserve_tokens")
+        provider = inner.start
+    else:
+        inner, provider = FixedPolicy(cfg.gateway_provider), cfg.gateway_provider
+    policy: Any = RequestLimitPolicy(inner, cfg.max_requests)
     cap = JournalCostCap(policy, journal_path, cfg.max_usd, cfg.request_bound_usd) if cfg.max_usd else None
     client = OpenRouterClient(api_key, base_url=cfg.openrouter_base_url, timeout_s=180)
     token = secrets.token_urlsafe(24)
     with Journal(journal_path) as journal:
         server = GatewayServer(("127.0.0.1", 0), client=client, journal=journal, model=cfg.model,
-                               provider=cfg.gateway_provider, policy=cap or policy, run_id=run_id,
+                               provider=provider, policy=cap or policy, run_id=run_id,
                                token=token, require_compaction_events=True)
         thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
         thread.start()
@@ -250,9 +262,26 @@ def billing_summary(out: Path, client: Any, limits: Mapping[str, bool], wait_s: 
                           request_limit_reached=limits["request_limit_reached"])
     keep = ("compaction_count", "request_count", "failed_request_count", "pending_charge_count",
             "total_cost_usd", "actual_models", "actual_providers")
-    calls = [{k: c[k] for k in ("kind", "status", "actual_provider", "prompt_tokens", "cached_tokens",
-                                 "completion_tokens", "cost_usd", "first_post_compaction")} for c in s["calls"]]
-    return {**{k: s[k] for k in keep}, **limits, "calls": calls}
+    # Timings stay in, so profiling runs feed the offline simulator directly.
+    calls = [{k: c.get(k) for k in ("kind", "status", "requested_provider", "actual_provider", "prompt_tokens",
+                                     "cached_tokens", "completion_tokens", "cost_usd", "first_post_compaction",
+                                     "response_time_s", "first_delta_s")} for c in s["calls"]]
+    return {**{k: s[k] for k in keep}, **limits, "routing": routing_summary(out / "journals" / "gateway.jsonl"),
+            "calls": calls}
+
+
+def routing_summary(journal: Path) -> dict:
+    """Counts of the gateway's routing decisions (agent switches vs compaction calls sent elsewhere)."""
+    from collections import Counter
+    rows = [json.loads(line) for line in journal.read_text().splitlines() if line.strip()] if journal.exists() else []
+    decisions = [r for r in rows if r.get("event") == "routing_decision"]
+    comp = [r for r in decisions if r.get("kind") == "compaction"]
+    return {"policy": decisions[0].get("policy") if decisions else None,
+            "agent_switches": sum(bool(r.get("switched")) for r in decisions),
+            "compaction_calls": len(comp),
+            "compaction_calls_routed_away": sum(bool(r.get("compaction_routed_away")) for r in comp),
+            "reasons": dict(Counter(r.get("reason") for r in decisions)),
+            "requests_by_provider": dict(Counter(r.get("requested_provider") for r in decisions))}
 
 
 def ensure_image(image: str, platform: str = "linux/amd64", runner=subprocess.run) -> None:
@@ -309,8 +338,10 @@ def run(cfg: RunConfig, api_key: str | None = None) -> dict:
     start = time.monotonic()
     patch = ""
     gateway: dict[str, Any] | None = None
+    if cfg.router_config:
+        summary["router_config_sha256"] = hashlib.sha256(Path(cfg.router_config).read_bytes()).hexdigest()
     with (gateway_session(cfg, out, f"{iid}-{secrets.token_hex(6)}", api_key or "")
-          if cfg.gateway_provider else _null()) as gateway:
+          if cfg.gateway_provider or cfg.router_config else _null()) as gateway:
         if gateway:
             from dataclasses import replace
             cfg = replace(cfg, base_url=gateway["origin"] + "/v1", api_key_env="ROUTING_GATEWAY_TOKEN")
@@ -369,6 +400,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--base-url", help="external localhost endpoint (mock); omit with --gateway-provider")
     ap.add_argument("--api-key-env", default="ROUTING_GATEWAY_TOKEN", help="env var holding the endpoint key")
     ap.add_argument("--gateway-provider", help="BILLABLE: in-process gateway pinned to this OpenRouter endpoint")
+    ap.add_argument("--router-config", type=Path,
+                    help="BILLABLE: in-process gateway driven by this compaction-aware router config")
     ap.add_argument("--max-usd", type=Decimal, help="per-run dollar cap (required with --gateway-provider)")
     ap.add_argument("--max-requests", type=int, default=200)
     ap.add_argument("--env-file", type=Path, help="local .env containing OPENROUTER_API_KEY")
@@ -383,22 +416,25 @@ def main(argv: list[str] | None = None) -> int:
     if args.grade and not args.swebench_python:
         ap.error("--grade needs --swebench-python")
     key = None
-    if args.gateway_provider:
+    if args.gateway_provider and args.router_config:
+        ap.error("--gateway-provider and --router-config are exclusive")
+    if args.gateway_provider or args.router_config:
         if args.base_url:
-            ap.error("--base-url and --gateway-provider are exclusive")
+            ap.error("--base-url and gateway mode are exclusive")
         if args.max_usd is None or args.max_usd <= 0:
-            ap.error("--gateway-provider needs a positive --max-usd")
+            ap.error("gateway mode needs a positive --max-usd")
         from routing_experiment.calibration import load_key
         key = load_key(args.env_file)
         if not key:
             ap.error("set OPENROUTER_API_KEY or provide --env-file")
     elif not args.base_url or not re.match(r"^http://127\.0\.0\.1:\d+/", args.base_url):
-        ap.error("give --gateway-provider, or a localhost --base-url (a mock)")
+        ap.error("give --gateway-provider or --router-config, or a localhost --base-url (a mock)")
     cfg = RunConfig(args.manifest, args.output_dir, args.provider, args.model, args.base_url or "",
                     args.api_key_env, args.pi_bin, args.timeout, args.context_window, args.reserve_tokens,
                     max_output_tokens=args.max_output_tokens, grade=args.grade,
                     swebench_python=args.swebench_python,
-                    gateway_provider=args.gateway_provider, max_usd=args.max_usd, max_requests=args.max_requests)
+                    gateway_provider=args.gateway_provider, router_config=args.router_config,
+                    max_usd=args.max_usd, max_requests=args.max_requests)
     summary = run(cfg, key)
     brief = {k: summary.get(k) for k in ("instance_id", "error", "agent", "patch", "grade")}
     if "billing" in summary:

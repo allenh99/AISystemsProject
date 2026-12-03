@@ -190,5 +190,54 @@ class DockerIntegrationTest(unittest.TestCase):
         self.assertEqual(summary["audit"]["head_matches"], True)
 
 
+    def test_router_mode_routes_compaction_calls_and_keeps_agent(self):
+        """Router config through the in-process gateway; a tiny window forces real Pi compactions."""
+        from routing_experiment.scripted_llm_server import serve
+
+        big = {"tool": "bash", "args": {"command": "seq 1 3000"}}  # ~14k chars of output
+        script = [big] * 5 + [{"text": "Done."}]
+        window, reserve = 8000, 2000
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "router.json"
+            config.write_text(json.dumps({
+                "schema": "compaction_aware_router/v1", "model": "scripted-model",
+                "providers": ["alpha/fp8", "beta/fp8"], "start_provider": "alpha/fp8",
+                "lambda_usd_per_s": 0.0, "tau_s": 600, "alpha": 0.2, "threshold_tokens": window - reserve,
+                "cold_cached_tokens": 512, "heavy_uncached_tokens": 3000, "tokens_per_byte": 0.264,
+                "forecast": {"agent_output": 150, "compaction_output": 1200, "warm_cached_frac": 0.8, "growth": 600},
+                # alpha: cheap cached reads, dear output (agent turns); beta: the reverse (compaction calls)
+                "prices": {"alpha/fp8": {"input": 1.0, "cached": 0.01, "output": 10.0},
+                           "beta/fp8": {"input": 1.0, "cached": 1.0, "output": 1.0}},
+                "priors": {"alpha/fp8": {"ttft": 0.5, "heavy_ttft": 0.6, "spt": 0.003},
+                           "beta/fp8": {"ttft": 3.0, "heavy_ttft": 4.0, "spt": 0.008}}}))
+            log = Path(tmp) / "llm.jsonl"
+            server = serve(script, log, stateful=True)
+            try:
+                summary = run(cfg(Path(tmp), router_config=config, max_usd=Decimal("1"), base_url="",
+                                  context_window=window, reserve_tokens=reserve, max_output_tokens=1024,
+                                  pi_max_retries=0,
+                                  openrouter_base_url=f"http://127.0.0.1:{server.server_address[1]}/v1"),
+                              api_key="mock-openrouter-key")
+            finally:
+                server.shutdown()
+                server.server_close()
+            served = [json.loads(line) for line in log.read_text().splitlines()]
+        self.assertIsNone(summary["error"])
+        routing = summary["billing"]["routing"]
+        comp = [r for r in served if r["compaction"]]
+        agent = [r for r in served if not r["compaction"]]
+        self.assertGreaterEqual(len(comp), 1)
+        self.assertEqual({r["provider"] for r in comp}, {"beta/fp8"})
+        self.assertEqual({r["provider"] for r in agent}, {"alpha/fp8"})
+        self.assertEqual(routing["policy"], "compaction_aware_router")
+        self.assertEqual(routing["compaction_calls"], len(comp))
+        self.assertEqual(routing["compaction_calls_routed_away"], len(comp))
+        self.assertEqual(routing["agent_switches"], 0)
+        self.assertEqual(summary["billing"]["compaction_count"], len(comp))  # every summary succeeded in Pi
+        self.assertIn("stay_after_compaction", routing["reasons"])
+        self.assertIn("router_config_sha256", summary)
+        self.assertTrue(all(c["response_time_s"] is not None for c in summary["billing"]["calls"]))
+
+
 if __name__ == "__main__":
     unittest.main()
