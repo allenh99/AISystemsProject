@@ -589,3 +589,18 @@ class GatewayTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AppendInstructionTest(unittest.TestCase):
+    def test_appends_to_last_user_text_like_pi_custom_instructions(self):
+        from .gateway import append_instruction
+        msgs = [{"role": "system", "content": "s"}, {"role": "user", "content": "a"},
+                {"role": "assistant", "content": "b"}, {"role": "user", "content": "# Conversation\nx"}]
+        append_instruction(msgs, "Be brief.")
+        self.assertEqual(msgs[3]["content"], "# Conversation\nx\n\nAdditional focus: Be brief.")
+        self.assertEqual(msgs[1]["content"], "a")
+        parts = [{"role": "user", "content": [{"type": "text", "text": "t"}, {"type": "image_url"}]}]
+        append_instruction(parts, "Be brief.")
+        self.assertEqual(parts[0]["content"][0]["text"], "t\n\nAdditional focus: Be brief.")
+        with self.assertRaises(ValueError):
+            append_instruction([{"role": "system", "content": "s"}], "x")

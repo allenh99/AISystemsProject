@@ -1,0 +1,168 @@
+{
+ "batches": {
+  "paired-01": {
+   "pairs": 15,
+   "arms": {
+    "morph": {
+     "resolved": 9,
+     "cost_usd": 0.651900014,
+     "model_min": 87.99209614817033,
+     "requests": 1135,
+     "compactions": 59,
+     "compaction_cost_share": 0.23443626279780996,
+     "truncated_runs": 4
+    },
+    "deepinfra": {
+     "resolved": 8,
+     "cost_usd": 0.355411748608,
+     "model_min": 302.85007184607576,
+     "requests": 1140,
+     "compactions": 53,
+     "compaction_cost_share": 0.2556396986758329,
+     "truncated_runs": 3
+    },
+    "router": {
+     "resolved": 9,
+     "cost_usd": 0.444675700472,
+     "model_min": 88.38048427748824,
+     "requests": 898,
+     "compactions": 40,
+     "compaction_cost_share": 0.14749048380737803,
+     "truncated_runs": 3
+    }
+   },
+   "per_request_vs_a": {
+    "morph": [
+     1.0,
+     1.0
+    ],
+    "deepinfra": [
+     0.5428024506058577,
+     3.426691660459402
+    ],
+    "router": [
+     0.8621482129789412,
+     1.2694986348867208
+    ]
+   },
+   "summary_tokens_median": 3454,
+   "summary_tokens_p90": 7603
+  },
+  "paired-02": {
+   "pairs": 20,
+   "arms": {
+    "morph": {
+     "resolved": 14,
+     "cost_usd": 1.007575279,
+     "model_min": 121.6417406252042,
+     "requests": 1893,
+     "compactions": 86,
+     "compaction_cost_share": 0.21409592662306673,
+     "truncated_runs": 1
+    },
+    "deepinfra": {
+     "resolved": 12,
+     "cost_usd": 0.52296329568,
+     "model_min": 264.6241528780054,
+     "requests": 1766,
+     "compactions": 77,
+     "compaction_cost_share": 0.26175742680756386,
+     "truncated_runs": 1
+    },
+    "router": {
+     "resolved": 11,
+     "cost_usd": 1.079199884336,
+     "model_min": 198.80749211977235,
+     "requests": 1969,
+     "compactions": 99,
+     "compaction_cost_share": 0.15407786337774462,
+     "truncated_runs": 2
+    }
+   },
+   "per_request_vs_a": {
+    "morph": [
+     1.0,
+     1.0
+    ],
+    "deepinfra": [
+     0.5563570812911657,
+     2.3318830704784377
+    ],
+    "router": [
+     1.0297440339691604,
+     1.5712851956521288
+    ]
+   },
+   "summary_tokens_median": 3458,
+   "summary_tokens_p90": 6219
+  },
+  "all": {
+   "pairs": 35,
+   "arms": {
+    "morph": {
+     "resolved": 23,
+     "cost_usd": 1.659475293,
+     "model_min": 209.63383677337455,
+     "requests": 3028,
+     "compactions": 145,
+     "compaction_cost_share": 0.22208632304114698,
+     "truncated_runs": 5
+    },
+    "deepinfra": {
+     "resolved": 20,
+     "cost_usd": 0.878375044288,
+     "model_min": 567.4742247240812,
+     "requests": 2906,
+     "compactions": 130,
+     "compaction_cost_share": 0.25928204631156027,
+     "truncated_runs": 4
+    },
+    "router": {
+     "resolved": 20,
+     "cost_usd": 1.523875584808,
+     "model_min": 287.18797639726057,
+     "requests": 2867,
+     "compactions": 139,
+     "compaction_cost_share": 0.15215562795778625,
+     "truncated_runs": 5
+    }
+   },
+   "per_request_vs_a": {
+    "morph": [
+     1.0,
+     1.0
+    ],
+    "deepinfra": [
+     0.5515304038299846,
+     2.8206228387209755
+    ],
+    "router": [
+     0.9698551985175344,
+     1.4468817820428406
+    ]
+   },
+   "summary_tokens_median": 3454,
+   "summary_tokens_p90": 6737
+  }
+ },
+ "counterfactual": {
+  "runs": 35,
+  "a_compaction_ttft_s": 0.689356575937187,
+  "a_compaction_tok_s": 211.25578164135553,
+  "routed_to_b": 131,
+  "failed_on_b": 26,
+  "kept_on_a": 8,
+  "cost_effect": -0.07246721893723394,
+  "cost_ci": [
+   -0.08879666964765401,
+   -0.0525601929942246
+  ],
+  "time_effect": 0.2768655532006188,
+  "time_ci": [
+   0.20597616007592984,
+   0.36896539708580006
+  ],
+  "saved_usd": 0.119058892464,
+  "added_s": 3736.2958578600305
+ }
+}

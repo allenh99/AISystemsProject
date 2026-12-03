@@ -164,6 +164,28 @@ class DockerIntegrationTest(unittest.TestCase):
                                     "--format", "{{.Names}}"], capture_output=True, text=True).stdout.split()
         self.assertEqual(leftovers, [])
 
+    def test_fix_left_in_git_stash_is_saved(self):
+        from routing_experiment.scripted_llm_server import serve
+
+        script = [
+            {"tool": "edit", "args": {"path": "setup.py", "edits": [
+                {"oldText": "from setuptools import setup", "newText": "from setuptools import setup  # fix"}]}},
+            {"tool": "bash", "args": {"command": "git stash"}},
+            {"text": "Done."},
+        ]
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"MOCK_KEY": "mock"}):
+            server = serve(script, Path(tmp) / "llm.jsonl")
+            try:
+                summary = run(cfg(Path(tmp), base_url=f"http://127.0.0.1:{server.server_address[1]}/v1"))
+            finally:
+                server.shutdown()
+                server.server_close()
+            stashed = (Path(tmp) / "run" / "stashed.patch").read_text()
+        self.assertIsNone(summary["error"])
+        self.assertEqual(summary["patch"]["bytes"], 0)  # the official result stays the working tree
+        self.assertIn("+from setuptools import setup  # fix", stashed)
+        self.assertEqual(summary["stashed_patch_bytes"], len(stashed.encode()))
+
 
     def test_gateway_mode_tracks_cost_compaction_bridge_and_cap(self):
         """Gateway mode offline: the gateway forwards to the scripted mock instead of OpenRouter."""
@@ -185,6 +207,7 @@ class DockerIntegrationTest(unittest.TestCase):
             served = len(log.read_text().splitlines())
         billing = summary["billing"]
         self.assertTrue(billing["cost_limit_reached"])
+        self.assertEqual(summary["error"], "cost_limit_reached")
         self.assertEqual(served, 2)
         self.assertEqual(Decimal(billing["total_cost_usd"]), Decimal(str(COST_PER_REQUEST)) * 2)
         self.assertEqual(summary["audit"]["head_matches"], True)
@@ -233,6 +256,10 @@ class DockerIntegrationTest(unittest.TestCase):
         self.assertEqual(routing["compaction_calls"], len(comp))
         self.assertEqual(routing["compaction_calls_routed_away"], len(comp))
         self.assertEqual(routing["agent_switches"], 0)
+        # The summary length bound reaches every summary request and no agent request.
+        self.assertTrue(all("Additional focus: Keep the entire summary under 1500 words" in r["last_user_tail"]
+                            for r in comp))
+        self.assertFalse(any("Additional focus" in r["last_user_tail"] for r in agent))
         self.assertEqual(summary["billing"]["compaction_count"], len(comp))  # every summary succeeded in Pi
         self.assertIn("stay_after_compaction", routing["reasons"])
         self.assertIn("router_config_sha256", summary)

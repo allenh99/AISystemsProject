@@ -69,7 +69,7 @@ class RunConfig:
     base_url: str
     api_key_env: str
     pi_bin: str = "pi"
-    timeout_s: float = 1200
+    timeout_s: float = 3600
     context_window: int = 32768
     reserve_tokens: int = 4500
     # Pi gives compaction summaries no separate limit: they use this model maxTokens.
@@ -86,7 +86,10 @@ class RunConfig:
     router_config: Path | None = None
     max_usd: Decimal | None = None
     request_bound_usd: Decimal = Decimal("0.01")
-    max_requests: int = 200
+    max_requests: int = 1000  # generous: the per-run dollar cap is the real guard
+    # Bound compaction summaries (they otherwise grow each round until they hit
+    # max_output_tokens); 0 leaves Pi's summary prompt unchanged.
+    summary_max_words: int = 1500
     openrouter_base_url: str = "https://openrouter.ai/api/v1"  # tests point this at a mock
     pi_max_retries: int = 6
 
@@ -125,6 +128,13 @@ class JournalCostCap:
         observe = getattr(self.policy, "observe", None)
         if observe is not None:
             observe(provider, outcome)
+
+
+def summary_instruction(max_words: int) -> str | None:
+    if max_words <= 0:
+        return None
+    return (f"Keep the entire summary under {max_words} words. Be concise: keep the goal, the current state, "
+            "key decisions, exact file paths and the next steps, and drop details that are no longer needed.")
 
 
 def journal_spend(journal: Path, bound: Decimal) -> Decimal:
@@ -234,7 +244,8 @@ def gateway_session(cfg: RunConfig, out: Path, run_id: str, api_key: str) -> Ite
     with Journal(journal_path) as journal:
         server = GatewayServer(("127.0.0.1", 0), client=client, journal=journal, model=cfg.model,
                                provider=provider, policy=cap or policy, run_id=run_id,
-                               token=token, require_compaction_events=True)
+                               token=token, require_compaction_events=True,
+                               summary_instruction=summary_instruction(cfg.summary_max_words))
         thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
         thread.start()
         origin = f"http://127.0.0.1:{server.server_port}"
@@ -303,6 +314,7 @@ def usage_from_events(events: list[dict]) -> dict:
 def grade(cfg: RunConfig, iid: str, dataset: str, patch: str, out: Path) -> dict:
     """Grade with the official harness; return resolved plus per-group counts."""
     out = out.absolute()
+    out.mkdir(parents=True, exist_ok=True)
     # absolute(), not resolve(): the venv's python is a symlink that must stay in the venv.
     python = str(Path(cfg.swebench_python).absolute())
     preds = out / "predictions.jsonl"
@@ -336,7 +348,7 @@ def run(cfg: RunConfig, api_key: str | None = None) -> dict:
     host_cwd.mkdir(exist_ok=True)
     summary: dict = {"instance_id": iid, "config": {k: str(v) for k, v in asdict(cfg).items()}, "error": None}
     start = time.monotonic()
-    patch = ""
+    patch = stashed = ""
     gateway: dict[str, Any] | None = None
     if cfg.router_config:
         summary["router_config_sha256"] = hashlib.sha256(Path(cfg.router_config).read_bytes()).hexdigest()
@@ -368,20 +380,37 @@ def run(cfg: RunConfig, api_key: str | None = None) -> dict:
                 if summary["error"] is None and summary["agent"]["stop_reason"] == "length":
                     # e.g. a compaction summary hit max_output_tokens and Pi stopped.
                     summary["error"] = "agent_output_truncated"
+                elif summary["error"] is None and summary["agent"]["stop_reason"] == "error":
+                    # Pi gave up on a request (e.g. an upstream 402/5xx after its retries).
+                    summary["error"] = "agent_error"
                 if not sandbox.running():
                     raise SandboxError("container_died")
                 patch = sandbox.export_diff()
+                stashed = sandbox.export_stash()
         except SandboxError as exc:
             summary["error"] = exc.code
     if gateway:
         summary["billing"] = billing_summary(out, gateway["client"], gateway["limits"]())
+        if summary["error"] in (None, "agent_error"):  # a cut-off run must not look like a finished one
+            if summary["billing"].get("cost_limit_reached"):
+                summary["error"] = "cost_limit_reached"
+            elif summary["billing"].get("request_limit_reached"):
+                summary["error"] = "request_limit_reached"
     summary["agent_wall_s"] = round(time.monotonic() - start, 1)
     (out / "model.patch").write_text(patch)
     paths = changed_paths(patch)
     summary["patch"] = {"bytes": len(patch.encode()), "files": paths,
                         "test_files_touched": [p for p in paths if TEST_PATH.search(p)]}
-    if cfg.grade and patch and summary["error"] in (None, "agent_timeout", "agent_output_truncated"):
+    if stashed:
+        (out / "stashed.patch").write_text(stashed)
+    summary["stashed_patch_bytes"] = len(stashed.encode())
+    gradable = summary["error"] in (None, "agent_timeout", "agent_output_truncated",
+                                    "cost_limit_reached", "request_limit_reached")
+    if cfg.grade and patch and gradable:
         summary["grade"] = grade(cfg, iid, manifest["dataset"], patch, out)
+    elif cfg.grade and stashed and not patch and gradable:
+        # Diagnostic only: the official result is the empty working-tree diff.
+        summary["grade_stashed"] = grade(cfg, iid, manifest["dataset"], stashed, out / "stashed-grade")
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     return summary
 
@@ -403,13 +432,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--router-config", type=Path,
                     help="BILLABLE: in-process gateway driven by this compaction-aware router config")
     ap.add_argument("--max-usd", type=Decimal, help="per-run dollar cap (required with --gateway-provider)")
-    ap.add_argument("--max-requests", type=int, default=200)
+    ap.add_argument("--max-requests", type=int, default=1000)
     ap.add_argument("--env-file", type=Path, help="local .env containing OPENROUTER_API_KEY")
     ap.add_argument("--pi-bin", default="pi")
-    ap.add_argument("--timeout", type=float, default=1200)
+    ap.add_argument("--timeout", type=float, default=3600)
     ap.add_argument("--context-window", type=int, default=32768)
     ap.add_argument("--reserve-tokens", type=int, default=4500)
     ap.add_argument("--max-output-tokens", type=int, default=8192)
+    ap.add_argument("--summary-max-words", type=int, default=1500,
+                    help="gateway mode: ask compaction summaries to stay under this many words (0: off)")
     ap.add_argument("--grade", action="store_true")
     ap.add_argument("--swebench-python")
     args = ap.parse_args(argv)
@@ -434,7 +465,8 @@ def main(argv: list[str] | None = None) -> int:
                     max_output_tokens=args.max_output_tokens, grade=args.grade,
                     swebench_python=args.swebench_python,
                     gateway_provider=args.gateway_provider, router_config=args.router_config,
-                    max_usd=args.max_usd, max_requests=args.max_requests)
+                    max_usd=args.max_usd, max_requests=args.max_requests,
+                    summary_max_words=args.summary_max_words)
     summary = run(cfg, key)
     brief = {k: summary.get(k) for k in ("instance_id", "error", "agent", "patch", "grade")}
     if "billing" in summary:

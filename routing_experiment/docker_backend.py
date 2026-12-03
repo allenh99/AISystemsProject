@@ -102,6 +102,19 @@ class Sandbox:
             raise SandboxError("diff_failed")
         return proc.stdout.decode("utf-8", "replace")
 
+    def export_stash(self, timeout: float = 120) -> str:
+        """The newest stash entry as a patch against its base, or "" if none.
+
+        Agents sometimes `git stash` to compare against the baseline and run out
+        of budget before popping, which would otherwise lose their fix.
+        """
+        script = ("git rev-parse -q --verify refs/stash >/dev/null || exit 0; "
+                  "git -c core.fileMode=false stash show -p --binary --no-color --no-ext-diff stash@{0}")
+        proc = self.exec(script, timeout=timeout)
+        if proc.returncode != 0:
+            raise SandboxError("stash_export_failed")
+        return proc.stdout.decode("utf-8", "replace")
+
     def remove(self) -> None:
         self._docker(["rm", "-f", self.name], timeout=60, code="remove_failed", check=False)
         self.started = False

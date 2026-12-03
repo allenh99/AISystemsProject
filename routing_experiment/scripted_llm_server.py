@@ -96,6 +96,8 @@ def make_handler(script: list[dict[str, Any]], log_path: Path, stateful: bool = 
                     "step": n, "sent": step, "compaction": compaction,
                     "provider": ((request.get("provider") or {}).get("only") or [None])[0],
                     "prompt_tokens": prompt_tokens,
+                    "last_user_tail": next((_text(m.get("content")) for m in reversed(messages)
+                                            if m.get("role") == "user"), "")[-300:],
                     "tool_results": [_text(m.get("content")) for m in messages if m.get("role") == "tool"],
                     "tools_offered": sorted(t.get("function", {}).get("name", "") for t in request.get("tools") or []),
                     "system": next((_text(m.get("content")) for m in messages if m.get("role") == "system"), "")[-400:],

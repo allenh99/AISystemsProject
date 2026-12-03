@@ -102,18 +102,41 @@ def unwrap_policy(policy: RoutingPolicy) -> RoutingPolicy:
     return policy
 
 
+def append_instruction(messages: list[Any], instruction: str) -> None:
+    """Add 'Additional focus: ...' to the last user message, as Pi's customInstructions do."""
+    text = f"\n\nAdditional focus: {instruction}"
+    for message in reversed(messages):
+        if isinstance(message, dict) and message.get("role") == "user":
+            content = message.get("content")
+            if isinstance(content, str):
+                message["content"] = content + text
+                return
+            if isinstance(content, list):
+                for part in reversed(content):
+                    if isinstance(part, dict) and part.get("type") == "text" and isinstance(part.get("text"), str):
+                        part["text"] += text
+                        return
+                content.append({"type": "text", "text": text.lstrip()})
+                return
+    raise ValueError("compaction request has no user message")
+
+
 class GatewayServer(ThreadingHTTPServer):
     daemon_threads = False
     block_on_close = True
 
     def __init__(self, address: tuple[str, int], *, client: OpenRouterClient, journal: Journal,
                  model: str, provider: str | None, run_id: str, token: str,
-                 policy: RoutingPolicy | None = None, require_compaction_events: bool = False) -> None:
+                 policy: RoutingPolicy | None = None, require_compaction_events: bool = False,
+                 summary_instruction: str | None = None) -> None:
         if address[0] != "127.0.0.1":
             raise ValueError("gateway binds only to 127.0.0.1")
         if not all((model, run_id, token)):
             raise ValueError("model, run ID, and local gateway token are required")
         self.client, self.journal = client, journal
+        # Appended to compaction requests the way Pi appends its own customInstructions
+        # (which auto-compaction never sets), e.g. to bound the summary's length.
+        self.summary_instruction = summary_instruction
         self.model, self.provider, self.run_id, self.token = model, provider, run_id, token
         # The agent's provider; self.provider is wherever the last request went. They
         # differ only while a compaction call is dispatched away from the agent.
@@ -151,6 +174,8 @@ class GatewayServer(ThreadingHTTPServer):
                            first_post_compaction=state.pending_boundary_id is not None)
         decision = self.policy.choose(info, state)
         body["session_id"] = self.run_id
+        if info.kind == "compaction" and self.summary_instruction:
+            append_instruction(body["messages"], self.summary_instruction)
         if decision.provider:
             body["provider"] = pinned_provider(decision.provider)
         elif decision.allowed_providers:
