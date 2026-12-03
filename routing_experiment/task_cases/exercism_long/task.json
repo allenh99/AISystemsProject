@@ -1,0 +1,20 @@
+{
+  "id": "exercism_long",
+  "seed": "seed",
+  "prompt": "Solve every exercise listed in TASKS.md, in order. For each exercise, read its instructions file and its example test file (if it has one), one file per read call, then implement the module. The example tests cover only a few cases: a larger hidden test suite grades your work, so follow the instructions exactly, including edge cases and exception messages. Run the example tests (python3 -m unittest <module>_examples_test) and fix failures before moving on; you may also write your own tests in new files. Do not modify any *_test.py file. When all are done, run every example test with: python3 -m unittest discover -s . -p '*_examples_test.py'",
+  "check": [
+    "python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "_hidden",
+    "-t",
+    ".",
+    "-p",
+    "*_test.py",
+    "-q"
+  ],
+  "hidden_tests": "hidden",
+  "score_tests": "_hidden/*_test.py"
+}

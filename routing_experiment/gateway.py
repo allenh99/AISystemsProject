@@ -19,10 +19,12 @@ from uuid import uuid4
 
 from .compaction import CompactionTracker, SynchronizationError
 from .openrouter import OpenRouterClient
-from .policy import (CompactionAwarePlaceholder, CompactionAwarePolicy, FixedPolicy,
+from .policy import (CompactionAwarePlaceholder, CompactionAwarePolicy, CompactionAwareRouterPolicy, FixedPolicy,
+                     MultiBoundaryCompactionAwarePolicy,
                      NativeStickyPolicy, RecentLatencyPolicy, RequestInfo, RequestPricePolicy,
                      RoutingDecision, RoutingPolicy, RoutingState, load_compaction_aware_policy,
-                     load_request_prices, serialized_context_bytes)
+                     load_multi_boundary_policy, load_request_prices, load_router_policy,
+                     serialized_context_bytes)
 from .telemetry import Journal, billing_fields, pinned_provider, usage_fields
 
 
@@ -113,14 +115,23 @@ class GatewayServer(ThreadingHTTPServer):
             raise ValueError("model, run ID, and local gateway token are required")
         self.client, self.journal = client, journal
         self.model, self.provider, self.run_id, self.token = model, provider, run_id, token
+        # The agent's provider; self.provider is wherever the last request went. They
+        # differ only while a compaction call is dispatched away from the agent.
+        self.agent_provider = provider
         self.policy = policy or (FixedPolicy(provider) if provider else NativeStickyPolicy())
         # Wrappers (e.g. the task harness's request limit) must not hide the policy type.
         self.base_policy = unwrap_policy(self.policy)
-        adaptive = isinstance(self.base_policy, (CompactionAwarePolicy, CompactionAwarePlaceholder))
+        adaptive = isinstance(self.base_policy, (CompactionAwarePolicy, MultiBoundaryCompactionAwarePolicy,
+                                                 CompactionAwareRouterPolicy, CompactionAwarePlaceholder))
         if adaptive and not provider:
             raise ValueError("adaptive routing requires an initial provider")
         if isinstance(self.base_policy, CompactionAwarePolicy) and provider != self.base_policy.from_provider:
             raise ValueError("initial provider must match the adaptive policy config")
+        if (isinstance(self.base_policy, MultiBoundaryCompactionAwarePolicy) and
+                provider != self.base_policy.initial_provider):
+            raise ValueError("initial provider must match the multi-boundary policy config")
+        if isinstance(self.base_policy, CompactionAwareRouterPolicy) and provider != self.base_policy.start:
+            raise ValueError("initial provider must match the router config start_provider")
         self.compaction = CompactionTracker(run_id, required=require_compaction_events or
                                             adaptive)
         self.adaptive_decision_made = False
@@ -133,8 +144,8 @@ class GatewayServer(ThreadingHTTPServer):
         pending_id = self.compaction.pending_id
         pi_after = (self.compaction.history.get((pending_id, "succeeded"), {}).get("estimated_tokens_after")
                     if pending_id else None)
-        state = RoutingState(self.provider, self.compaction.active_id, pending_id,
-                             self.adaptive_decision_made, pi_after)
+        state = RoutingState(self.agent_provider, self.compaction.active_id, pending_id,
+                             self.adaptive_decision_made, pi_after, last_dispatched_provider=self.provider)
         info = RequestInfo(body, kind="compaction" if state.active_compaction_id else "agent",
                            compaction_id=state.active_compaction_id or state.pending_boundary_id,
                            first_post_compaction=state.pending_boundary_id is not None)
@@ -148,6 +159,8 @@ class GatewayServer(ThreadingHTTPServer):
         else:
             body.pop("provider", None)
         self.provider = decision.provider
+        if info.kind == "agent":
+            self.agent_provider = decision.provider
         if isinstance(self.base_policy, CompactionAwarePolicy) and info.kind == "agent" and info.first_post_compaction:
             self.adaptive_decision_made = True
         self.compaction.pending_id = None
@@ -277,7 +290,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
         request_id = uuid4().hex
         started = time.monotonic()
         observer = StreamObserver(started)
-        previous_provider = server.provider
+        previous_provider = server.agent_provider
         try:
             decision, info = server.route_request(body)
         except ValueError as exc:
@@ -287,8 +300,13 @@ class GatewayHandler(BaseHTTPRequestHandler):
                   "model": server.model, "requested_provider": decision.provider,
                   "policy": decision.policy, "kind": info.kind, "compaction_id": info.compaction_id,
                   "first_post_compaction": info.first_post_compaction}
+        # previous_provider / switched describe the agent's provider. A compaction call
+        # sent elsewhere is not a switch; it is flagged by compaction_routed_away.
         server.journal.write("routing_decision", **common, previous_provider=previous_provider,
-                              switched=decision.provider != previous_provider and previous_provider is not None,
+                              switched=(info.kind == "agent" and decision.provider != previous_provider
+                                        and previous_provider is not None),
+                              compaction_routed_away=(info.kind == "compaction" and previous_provider is not None
+                                                      and decision.provider != previous_provider),
                               reason=decision.reason, implemented=decision.implemented,
                               estimates=dict(decision.estimates),
                               allowed_providers=list(decision.allowed_providers) or None)
@@ -374,8 +392,11 @@ class GatewayHandler(BaseHTTPRequestHandler):
             observe = getattr(server.policy, "observe", None)
             if observe is not None:
                 try:
-                    observe(decision.provider, {"status": status, "dispatch_s": dispatch_s,
-                                                "first_delta_s": first_delta_s})
+                    observe(decision.provider, {**observer.usage, "status": status, "dispatch_s": dispatch_s,
+                                                "first_delta_s": first_delta_s, "last_delta_s": observer.last_delta_s,
+                                                "response_time_s": time.monotonic() - started,
+                                                "kind": info.kind, "first_post_compaction": info.first_post_compaction,
+                                                "generation_id": observer.generation_id})
                 except Exception as exc:  # a learning policy must never break journaling
                     server.journal.write("policy_observe_error", **common, error_type=type(exc).__name__)
             server.journal.write("request_finished", **common, generation_id=observer.generation_id,
@@ -398,7 +419,8 @@ def main() -> None:
     routing.add_argument("--provider", help="Exact fixed OpenRouter endpoint slug")
     routing.add_argument("--native-sticky", action="store_true")
     parser.add_argument("--policy", choices=("fixed", "native-sticky", "request-price", "recent-latency",
-                                            "compaction-aware", "compaction-aware-placeholder"))
+                                            "compaction-aware", "compaction-aware-multi", "compaction-aware-router",
+                                            "compaction-aware-placeholder"))
     parser.add_argument("--allowed-providers",
                         help="Comma-separated endpoint tags: native-sticky routes only within them; "
                              "recent-latency compares them (first tag is tried first)")
@@ -407,6 +429,8 @@ def main() -> None:
                         help="Frozen starting TTFT sample for recent-latency (repeatable)")
     parser.add_argument("--initial-provider", help="Starting endpoint for adaptive routing")
     parser.add_argument("--adaptive-config", type=Path, help="Frozen forecasts and prices for compaction-aware routing")
+    parser.add_argument("--multi-config", type=Path, help="Segment forecasts and prices for multi-boundary routing")
+    parser.add_argument("--router-config", type=Path, help="Frozen config for compaction-aware-router routing")
     parser.add_argument("--pricing-manifest", type=Path, help="Feasibility manifest for request-price routing")
     parser.add_argument("--expected-output-tokens", type=int, default=256)
     parser.add_argument("--require-compaction-events", action="store_true", help="Wait for the Pi bridge before accepting generations")
@@ -426,10 +450,15 @@ def main() -> None:
             raise ValueError("select --policy, --provider, or --native-sticky")
         if args.provider and name != "fixed" or args.native_sticky and name != "native-sticky":
             raise ValueError("legacy routing flags conflict with --policy")
-        if args.initial_provider and name not in ("compaction-aware", "compaction-aware-placeholder"):
+        if args.initial_provider and name not in ("compaction-aware", "compaction-aware-multi",
+                                                  "compaction-aware-router", "compaction-aware-placeholder"):
             raise ValueError("--initial-provider is only for adaptive routing")
         if args.adaptive_config and name != "compaction-aware":
             raise ValueError("--adaptive-config is only for compaction-aware routing")
+        if args.multi_config and name != "compaction-aware-multi":
+            raise ValueError("--multi-config is only for compaction-aware-multi routing")
+        if args.router_config and name != "compaction-aware-router":
+            raise ValueError("--router-config is only for compaction-aware-router routing")
         if args.pricing_manifest and name != "request-price":
             raise ValueError("--pricing-manifest is only for request-price routing")
         allowed = tuple(tag.strip() for tag in args.allowed_providers.split(",")) if args.allowed_providers else ()
@@ -466,7 +495,7 @@ def main() -> None:
             if not provider:
                 raise ValueError("adaptive placeholder requires --initial-provider")
             policy = CompactionAwarePlaceholder()
-        else:
+        elif name == "compaction-aware":
             provider = args.initial_provider
             if not provider or not args.adaptive_config:
                 raise ValueError("compaction-aware routing requires --initial-provider and --adaptive-config")
@@ -474,6 +503,22 @@ def main() -> None:
             if provider != policy.from_provider:
                 raise ValueError("--initial-provider must match adaptive config from_provider")
             adaptive_config_hash = hashlib.sha256(args.adaptive_config.read_bytes()).hexdigest()
+        elif name == "compaction-aware-router":
+            if not args.router_config:
+                raise ValueError("compaction-aware-router routing requires --router-config")
+            policy = load_router_policy(args.router_config, args.model)
+            provider = args.initial_provider or policy.start
+            if provider != policy.start:
+                raise ValueError("--initial-provider must match router config start_provider")
+            adaptive_config_hash = hashlib.sha256(args.router_config.read_bytes()).hexdigest()
+        else:
+            provider = args.initial_provider
+            if not provider or not args.multi_config:
+                raise ValueError("compaction-aware-multi routing requires --initial-provider and --multi-config")
+            policy = load_multi_boundary_policy(args.multi_config, args.model)
+            if provider != policy.initial_provider:
+                raise ValueError("--initial-provider must match multi config initial_provider")
+            adaptive_config_hash = hashlib.sha256(args.multi_config.read_bytes()).hexdigest()
     except (ValueError, OSError, KeyError, TypeError, ArithmeticError) as exc:
         parser.error(str(exc))
     client = OpenRouterClient(key, timeout_s=args.timeout_seconds)

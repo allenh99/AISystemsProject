@@ -41,6 +41,24 @@ class SwitchAtRequestTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_policy("compaction-aware", "a", "b", adaptive_config=None, model="m", switch_after=None)
 
+    def test_build_multi_policy_from_separate_config(self) -> None:
+        config = {"schema": "compaction_aware_multi/v1", "model": "m", "providers": ["a", "b"],
+                  "initial_provider": "a", "margin_usd": "0", "tokens_per_byte": "0.25",
+                  "max_switches": None,
+                  "prices": {tag: {field: "0" for field in
+                                    ("uncached_input", "cached_read", "cache_write", "output", "request")}
+                             for tag in ("a", "b")},
+                  "boundaries": [{"attempts": 2, "turns": [{"kind": "agent",
+                    "input_delta_tokens": 0, "output_tokens": 1,
+                    "cached_fraction": {"a": "0", "b": "0"},
+                    "cache_write_fraction": {"a": "0", "b": "0"}}]}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "multi.json"
+            path.write_text(json.dumps(config))
+            policy, initial = build_policy("compaction-aware-multi", "a", "b", adaptive_config=None,
+                                           multi_config=path, model="m", switch_after=None)
+        self.assertEqual((policy.name, initial), ("compaction_aware_multi", "a"))
+
 
 class RunComparisonTests(unittest.TestCase):
     def fake_attempt(self, task: TaskSpec, costs: dict[str, float | None]):
@@ -175,7 +193,7 @@ class RunComparisonTests(unittest.TestCase):
                                     make_policy=lambda n: (FixedPolicy("a"), "a"), run_attempt=boom, task=task,
                                     prices=PRICES, output=Path(tmp), max_usd=Decimal("1"),
                                     initial_reserve_usd=Decimal("0.01"), log=lambda _: None)
-            self.assertIn("pi crashed", result["attempts"][0]["error"])
+            self.assertEqual(result["attempts"][0]["error"], "RuntimeError")  # type only, never message text
             self.assertEqual(result["spent_usd"], Decimal("0.01"))  # unknown spend: charged its reserve
         call = {"requested_provider": None, "prompt_tokens": 1000, "cached_tokens": 0, "completion_tokens": 0}
         self.assertEqual(estimate_call_cost(call, PRICES), Decimal("0.001"))

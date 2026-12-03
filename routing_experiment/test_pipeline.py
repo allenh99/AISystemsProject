@@ -58,6 +58,22 @@ class PipelineTests(unittest.TestCase):
         with self.assertRaises(ValueError):  # timing control needs a switch point from somewhere
             pipeline.plan(args(policies="fixed-a,switch-at-request", calibration_dir=None, config="c.json"))
 
+    def test_multi_policy_derives_and_passes_its_own_config(self) -> None:
+        value = args(policies="fixed-a,compaction-aware-multi", config=None, config_out=None,
+                     multi_config=None, multi_config_out="multi.json", max_switches=3, min_attempts=2)
+        steps = pipeline.plan(value)
+        self.assertEqual([name for name, _ in steps], ["calibrate", "derive-multi", "compare"])
+        derive, compare = steps[1][1], steps[2][1]
+        self.assertEqual(derive[derive.index("--max-switches") + 1], "3")
+        self.assertEqual(compare[compare.index("--multi-config") + 1], "multi.json")
+
+    def test_reserve_tokens_reach_calibration_and_comparison(self) -> None:
+        steps = dict(pipeline.plan(args(context_window=32768, reserve_tokens=14000)))
+        for name in ("calibrate", "compare"):
+            command = steps[name]
+            self.assertEqual(command[command.index("--context-window") + 1], "32768")
+            self.assertEqual(command[command.index("--reserve-tokens") + 1], "14000")
+
     def test_switch_point_rules(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

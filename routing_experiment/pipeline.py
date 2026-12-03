@@ -78,37 +78,63 @@ def plan(args: argparse.Namespace) -> list[tuple[str, list[str]]]:
     env = ["--env-file", args.env_file] if args.env_file else []
     steps: list[tuple[str, list[str]]] = []
     policies = args.policies.split(",")
+    multi_config = getattr(args, "multi_config", None)
+    multi_config_out = getattr(args, "multi_config_out", None)
     if "switch-at-request" in policies and not args.switch_after and not args.calibration_dir:
         raise ValueError("switch-at-request needs --switch-after, or --calibration-dir to derive it from")
-    if "compaction-aware" in policies and not args.config:
-        if not args.calibration_dir or not args.config_out:
-            raise ValueError("compaction-aware needs --config, or --calibration-dir and --config-out")
+    need_old = "compaction-aware" in policies and not args.config
+    need_multi = "compaction-aware-multi" in policies and not multi_config
+    if need_old and (not args.calibration_dir or not args.config_out):
+        raise ValueError("compaction-aware needs --config, or --calibration-dir and --config-out")
+    if need_multi and (not args.calibration_dir or not multi_config_out):
+        raise ValueError("compaction-aware-multi needs --multi-config, or --calibration-dir and --multi-config-out")
+    if need_old or need_multi:
         steps.append(("calibrate", [py, "-m", "routing_experiment.calibration", *common,
                                     "--context-window", str(args.context_window),
+                                    "--reserve-tokens", str(getattr(args, "reserve_tokens", 10000)),
                                     "--repeats", str(args.calibration_repeats), "--max-pilot-usd", str(args.calibration_cap),
                                     *(["--attempt-reserve-usd", str(args.attempt_reserve)] if args.attempt_reserve else []),
                                     "--billing-wait-seconds", "5", "--final-billing-wait-seconds", "300", *env,
                                     "--output-dir", args.calibration_dir, "--execute"]))
+    if need_old:
         steps.append(("derive", [py, "-m", "routing_experiment.derive_adaptive_config", "--calibration",
-                                 args.calibration_dir, *args.extra_calibration,
-                                 "--feasibility-manifest", str(feas / "manifest.json"),
-                                 "--from-provider", args.provider_a, "--to-provider", args.provider_b,
-                                 "--tokens-per-byte", str(args.tokens_per_byte), "--margin-usd", str(args.margin_usd),
-                                 "--output", args.config_out]))
+                                  args.calibration_dir, *args.extra_calibration,
+                                  "--feasibility-manifest", str(feas / "manifest.json"),
+                                  "--from-provider", args.provider_a, "--to-provider", args.provider_b,
+                                  "--tokens-per-byte", str(args.tokens_per_byte), "--margin-usd", str(args.margin_usd),
+                                  "--output", args.config_out]))
+    if need_multi:
+        max_switches = (["--max-switches", str(getattr(args, "max_switches", None))]
+                        if getattr(args, "max_switches", None) is not None else [])
+        steps.append(("derive-multi", [py, "-m", "routing_experiment.derive_multi_boundary_config",
+                                        "--calibration", args.calibration_dir, *args.extra_calibration,
+                                        "--feasibility-manifest", str(feas / "manifest.json"),
+                                        "--providers", args.provider_a, args.provider_b,
+                                        "--tokens-per-byte", str(args.tokens_per_byte),
+                                        "--margin-usd", str(args.margin_usd), *max_switches,
+                                        "--min-attempts", str(getattr(args, "min_attempts", 2)),
+                                        "--output", multi_config_out]))
     config = args.config or args.config_out
     compare = [py, "-m", "routing_experiment.compare", *common, "--context-window", str(args.context_window),
+               "--reserve-tokens", str(getattr(args, "reserve_tokens", 10000)),
                "--policies", args.policies, "--repeats", str(args.repeats), "--concurrency", str(args.concurrency),
                "--max-usd", str(args.comparison_cap), "--initial-reserve-usd", str(args.initial_reserve),
                "--reserve-multiplier", str(args.reserve_multiplier), *env, "--output-dir", args.comparison_dir, "--execute"]
     if config and "compaction-aware" in policies:
         compare[compare.index("--policies"):compare.index("--policies")] = ["--adaptive-config", config]
+    resolved_multi = multi_config or multi_config_out
+    if resolved_multi and "compaction-aware-multi" in policies:
+        compare[compare.index("--policies"):compare.index("--policies")] = ["--multi-config", resolved_multi]
     steps.append(("compare", compare))
     return steps
 
 
 def run_pipeline(args: argparse.Namespace, run: Callable[[list[str]], int] | None = None,
                  log: Callable[[str], None] = print) -> int:
-    caps = args.comparison_cap + (args.calibration_cap if "compaction-aware" in args.policies and not args.config else 0)
+    selected = args.policies.split(",")
+    needs_calibration = (("compaction-aware" in selected and not args.config) or
+                         ("compaction-aware-multi" in selected and not getattr(args, "multi_config", None)))
+    caps = args.comparison_cap + (args.calibration_cap if needs_calibration else 0)
     if args.total_cap is not None and caps > args.total_cap:
         raise ValueError(f"step caps add up to ${caps}, above --total-cap ${args.total_cap}")
     steps = plan(args)
@@ -117,7 +143,9 @@ def run_pipeline(args: argparse.Namespace, run: Callable[[list[str]], int] | Non
         if not args.execute:
             log(f"[dry run] {name}: " + " ".join(cmd[1:]))
             continue
-        output = {"calibrate": args.calibration_dir, "derive": args.config_out, "compare": args.comparison_dir}[name]
+        output = {"calibrate": args.calibration_dir, "derive": args.config_out,
+                  "derive-multi": getattr(args, "multi_config_out", None),
+                  "compare": args.comparison_dir}[name]
         if output and (ROOT / output).exists():
             log(f"skip {name}: {output} exists")
         else:
@@ -128,7 +156,7 @@ def run_pipeline(args: argparse.Namespace, run: Callable[[list[str]], int] | Non
             log("$ " + " ".join(cmd))
             code = (run or _run)(cmd)
             log(f"exit {code}")
-            if name == "derive" and code != 0:
+            if name in ("derive", "derive-multi") and code != 0:
                 log("stopped: config derivation failed")
                 return 1
         if name == "calibrate":
@@ -152,14 +180,18 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--feasibility", required=True, help="Feasibility folder with manifest.json and summary-reconciled.json")
     parser.add_argument("--policies", default="fixed-a,fixed-b,compaction-aware,switch-at-request,sticky")
     parser.add_argument("--config", help="Existing compaction-aware config (skips calibration and derivation)")
+    parser.add_argument("--multi-config", help="Existing multi-boundary config")
     parser.add_argument("--calibration-dir")
     parser.add_argument("--extra-calibration", nargs="*", default=[], help="More result folders to derive the config from")
     parser.add_argument("--config-out")
+    parser.add_argument("--multi-config-out")
     parser.add_argument("--calibration-repeats", type=int, default=2)
     parser.add_argument("--calibration-cap", type=Decimal, default=Decimal("0.15"))
     parser.add_argument("--attempt-reserve", type=Decimal)
     parser.add_argument("--tokens-per-byte", type=Decimal, default=Decimal("0.269"))
     parser.add_argument("--margin-usd", type=Decimal, default=Decimal("0.00008"))
+    parser.add_argument("--max-switches", type=int)
+    parser.add_argument("--min-attempts", type=int, default=2)
     parser.add_argument("--comparison-dir", required=True)
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--concurrency", type=int, default=1)
@@ -171,6 +203,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--max-requests", type=int, default=150)
     parser.add_argument("--wall-time-seconds", type=float, default=3600)
     parser.add_argument("--context-window", type=int, default=16384)
+    parser.add_argument("--reserve-tokens", type=int, default=10000,
+                        help="Pi reserve; compaction starts at context-window minus reserve-tokens")
     parser.add_argument("--total-cap", type=Decimal, help="Refuse to start if the step caps add up to more")
     parser.add_argument("--env-file")
     parser.add_argument("--execute", action="store_true", help="Run the steps (billable)")

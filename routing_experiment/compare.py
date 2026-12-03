@@ -7,6 +7,9 @@ workspace behind a fresh gateway, under one policy:
   fixed-b            pin B for every request
   compaction-aware   start on A; decide once at the first post-compaction
                      request, from a frozen --adaptive-config
+  compaction-aware-multi
+                     reconsider A or B at every post-compaction boundary,
+                     from a frozen --multi-config
   switch-at-request  start on A; switch to B after --switch-after agent
                      requests, ignoring compaction (timing control)
   sticky             OpenRouter's sticky routing restricted to A and B
@@ -35,16 +38,18 @@ from .calibration import attempt_metrics, load_key, validate_feasibility
 from .openrouter import OpenRouterClient
 from .phase1 import read_journal, reconcile_pending
 from .policy import (FixedPolicy, NativeStickyPolicy, RoutingPolicy, SwitchAtRequestPolicy,
-                     load_compaction_aware_policy)
+                     load_compaction_aware_policy, load_multi_boundary_policy)
 from .task_harness import (TaskRunConfig, TaskRunner, TaskSpec, sha256_file, summarize_attempt,
                            verify_task_starts_failing)
 from .telemetry import utc_now
 
-POLICIES = ("fixed-a", "fixed-b", "compaction-aware", "switch-at-request", "sticky")
+POLICIES = ("fixed-a", "fixed-b", "compaction-aware", "compaction-aware-multi",
+            "switch-at-request", "sticky")
+DEFAULT_POLICIES = ("fixed-a", "fixed-b", "compaction-aware", "switch-at-request", "sticky")
 
 
 def build_policy(name: str, a: str, b: str, *, adaptive_config: Path | None, model: str,
-                 switch_after: int | None) -> tuple[RoutingPolicy, str | None]:
+                 switch_after: int | None, multi_config: Path | None = None) -> tuple[RoutingPolicy, str | None]:
     """A fresh policy instance (some keep per-run state) and its initial provider."""
     if name == "fixed-a":
         return FixedPolicy(a), a
@@ -56,6 +61,13 @@ def build_policy(name: str, a: str, b: str, *, adaptive_config: Path | None, mod
         policy = load_compaction_aware_policy(adaptive_config, model)
         if (policy.from_provider, policy.to_provider) != (a, b):
             raise ValueError("adaptive config must switch from provider A to provider B")
+        return policy, a
+    if name == "compaction-aware-multi":
+        if multi_config is None:
+            raise ValueError("compaction-aware-multi needs --multi-config")
+        policy = load_multi_boundary_policy(multi_config, model)
+        if policy.providers != (a, b) or policy.initial_provider != a:
+            raise ValueError("multi config providers must be provider A then provider B")
         return policy, a
     if name == "switch-at-request":
         if switch_after is None:
@@ -110,6 +122,13 @@ def routing_metrics(out: Path, summary: Mapping[str, Any]) -> dict[str, Any]:
     for c in calls:
         key = c.get("actual_provider") or c.get("requested_provider") or "unknown"
         by_provider[key] = by_provider.get(key, Decimal(0)) + Decimal(str(c.get("cost_usd") or 0))
+    provider_order = []
+    for decision in decisions:
+        provider = decision.get("requested_provider")
+        if provider and (not provider_order or provider != provider_order[-1]):
+            provider_order.append(provider)
+    multi_decisions = [r for r in decisions if r.get("policy") == "compaction_aware_multi"
+                       and r.get("first_post_compaction") and r.get("kind") == "agent"]
     return {
         "requested_switches": len(switches),
         "first_switch_request_index": first,
@@ -118,6 +137,10 @@ def routing_metrics(out: Path, summary: Mapping[str, Any]) -> dict[str, Any]:
         "served_provider_changes": changes,
         "cost_by_served_provider": {k: str(v) for k, v in by_provider.items()},
         "compaction_cost_usd": str(sum(Decimal(str(c.get("cost_usd") or 0)) for c in calls if c["kind"] == "compaction")),
+        "boundaries_evaluated": len(multi_decisions),
+        "providers_in_order": provider_order,
+        "multi_boundary_decisions": [{"reason": r["reason"], "estimates": r.get("estimates")}
+                                     for r in multi_decisions],
         "adaptive_decision": next(({"reason": r["reason"], "estimates": r.get("estimates")}
                                    for r in decisions if r.get("policy") == "compaction_aware"
                                    and r.get("first_post_compaction")), None),
@@ -153,6 +176,11 @@ def aggregate(attempts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             "attempts_with_switch": sum(a["requested_switches"] > 0 for a in rows),
             "switches_at_compaction_boundary": sum(a["first_switch_at_compaction_boundary"] for a in rows),
         }
+        if name == "compaction-aware-multi":
+            out[name].update(
+                median_requested_switches=statistics.median(a["requested_switches"] for a in rows),
+                median_boundaries_evaluated=statistics.median(a["boundaries_evaluated"] for a in rows),
+                provider_orders=[a["providers_in_order"] for a in rows])
         scored = [a for a in rows if a.get("score_pass_fraction") is not None]
         if scored:
             out[name].update(
@@ -225,7 +253,7 @@ def run_comparison(*, policies: Sequence[str], repeats: int, make_policy: Callab
                 except Exception as exc:  # record and continue; never replay the attempt
                     spent += reserve
                     record(index, {"policy": name, "repeat": repeat, "spend_used_for_budget_usd": str(reserve),
-                                   "error": f"{type(exc).__name__}: {exc}"[:300]})
+                                   "error": type(exc).__name__})
                     log(f"{location.name}: error {type(exc).__name__}")
                     continue
                 cost = attempt_spend(summary, prices)
@@ -290,8 +318,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--provider-b", required=True)
     parser.add_argument("--feasibility-manifest", type=Path, required=True)
     parser.add_argument("--feasibility-report", type=Path, required=True)
-    parser.add_argument("--policies", default=",".join(POLICIES))
+    parser.add_argument("--policies", default=",".join(DEFAULT_POLICIES))
     parser.add_argument("--adaptive-config", type=Path)
+    parser.add_argument("--multi-config", type=Path)
     parser.add_argument("--switch-after", type=int, help="Agent requests on A before switch-at-request moves to B")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--max-usd", type=Decimal, required=True, help="Hard cap for this comparison")
@@ -336,7 +365,8 @@ def main(argv: Sequence[str] | None = None) -> None:
 
         def make_policy(name: str) -> tuple[RoutingPolicy, str | None]:
             return build_policy(name, args.provider_a, args.provider_b, adaptive_config=args.adaptive_config,
-                                model=args.model, switch_after=args.switch_after)
+                                model=args.model, switch_after=args.switch_after,
+                                multi_config=args.multi_config)
 
         for name in policies:
             make_policy(name)  # validate every policy before spending anything
@@ -366,6 +396,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         "task_hidden_sha256": task.hidden_sha256(),
         "adaptive_config": str(args.adaptive_config) if args.adaptive_config else None,
         "adaptive_config_sha256": sha256_file(args.adaptive_config) if args.adaptive_config else None,
+        "multi_config": str(args.multi_config) if args.multi_config else None,
+        "multi_config_sha256": sha256_file(args.multi_config) if args.multi_config else None,
         "switch_after": args.switch_after, "concurrency": args.concurrency,
         "feasibility_manifest_sha256": sha256_file(args.feasibility_manifest),
         "feasibility_report_sha256": sha256_file(args.feasibility_report),

@@ -170,6 +170,22 @@ class TaskHarnessTests(unittest.TestCase):
         self.assertTrue(limited.reached)
         self.assertEqual(limited.accepted, 2)
 
+    def test_cost_limit_refuses_dispatch_before_the_cap(self) -> None:
+        from decimal import Decimal
+        limited = RequestLimitPolicy(FixedPolicy("p/a"), 100, Decimal("0.05"), Decimal("0.01"))
+        info, state = RequestInfo({"messages": []}), RoutingState("p/a")
+        limited.choose(info, state)
+        limited.observe("p/a", {"status": "completed", "inline_cost_usd": "0.03"})
+        limited.choose(info, state)  # 0.03 + 0.01 bound <= 0.05
+        limited.observe("p/a", {"status": "completed", "inline_cost_usd": None, "generation_id": "g"})
+        self.assertEqual(limited.spent_usd, Decimal("0.04"))  # missing cost charged the bound
+        limited.observe("p/a", {"status": "transport_error", "inline_cost_usd": None})  # unbilled
+        limited.choose(info, state)  # 0.04 + 0.01 bound == cap: still allowed
+        limited.observe("p/a", {"status": "completed", "inline_cost_usd": "0.005"})
+        with self.assertRaisesRegex(ValueError, "cost limit"):
+            limited.choose(info, state)  # 0.045 + 0.01 bound > 0.05
+        self.assertTrue(limited.cost_limit_reached and limited.reached)
+
     def test_request_limit_forwards_observations_to_learning_policies(self) -> None:
         latency = RecentLatencyPolicy(("p/a", "p/b"))
         limited = RequestLimitPolicy(latency, 5)

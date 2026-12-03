@@ -131,6 +131,9 @@ class TaskRunConfig:
     # Time for the task's check command after the agent stops (per-file scoring has its own timeouts).
     grade_timeout_s: float = 60
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    # Optional hard cap on one run's spend, enforced before each dispatch (see RequestLimitPolicy).
+    max_usd: Decimal | None = None
+    request_bound_usd: Decimal = Decimal("0.01")
 
     def validate(self) -> None:
         if not self.model or not (0 < self.max_output_tokens < self.context_window):
@@ -144,12 +147,25 @@ class TaskRunConfig:
 
 
 class RequestLimitPolicy:
-    """Bound billable gateway dispatches even if Pi retries a failed request."""
+    """Bound billable gateway dispatches even if Pi retries a failed request.
 
-    def __init__(self, policy: RoutingPolicy, limit: int) -> None:
+    With max_usd, it also refuses a dispatch once the run's spend so far (each
+    response's inline cost) plus request_bound_usd, a conservative bound on one
+    more request, would exceed max_usd. A completed request without an inline
+    cost is charged the bound.
+    """
+
+    def __init__(self, policy: RoutingPolicy, limit: int, max_usd: Decimal | None = None,
+                 request_bound_usd: Decimal = Decimal(0)) -> None:
+        if max_usd is not None and (not max_usd.is_finite() or max_usd <= 0 or request_bound_usd < 0):
+            raise ValueError("max_usd must be positive and request_bound_usd nonnegative")
         self.policy, self.limit, self.accepted = policy, limit, 0
         self.name = policy.name
         self.reached = False
+        self.max_usd, self.request_bound_usd = max_usd, request_bound_usd
+        self.spent_usd = Decimal(0)
+        self.cost_limit_reached = False
+        self._lock = threading.Lock()
 
     @property
     def wrapped(self) -> RoutingPolicy:
@@ -157,14 +173,28 @@ class RequestLimitPolicy:
         return self.policy
 
     def choose(self, request: RequestInfo, state: RoutingState) -> RoutingDecision:
-        if self.accepted >= self.limit:
-            self.reached = True
-            raise ValueError("model request limit reached")
+        with self._lock:
+            if self.accepted >= self.limit:
+                self.reached = True
+                raise ValueError("model request limit reached")
+            if self.max_usd is not None and self.spent_usd + self.request_bound_usd > self.max_usd:
+                self.reached = self.cost_limit_reached = True
+                raise ValueError("run cost limit reached")
         decision = self.policy.choose(request, state)
-        self.accepted += 1
+        with self._lock:
+            self.accepted += 1
         return decision
 
     def observe(self, provider: str | None, outcome: Mapping[str, Any]) -> None:
+        cost = outcome.get("inline_cost_usd")
+        with self._lock:
+            if cost is not None:
+                try:
+                    self.spent_usd += Decimal(str(cost))
+                except ArithmeticError:
+                    self.spent_usd += self.request_bound_usd
+            elif outcome.get("status") == "completed" or outcome.get("generation_id"):
+                self.spent_usd += self.request_bound_usd
         observe = getattr(self.policy, "observe", None)
         if observe is not None:
             observe(provider, outcome)
@@ -390,7 +420,8 @@ class TaskRunner:
         }
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         token = secrets.token_urlsafe(24)
-        limiter = RequestLimitPolicy(policy, self.config.max_requests)
+        limiter = RequestLimitPolicy(policy, self.config.max_requests, self.config.max_usd,
+                                     self.config.request_bound_usd)
         start = time.monotonic()
         deadline = start + self.config.wall_time_s
         check: dict[str, Any] | None = None
@@ -439,5 +470,7 @@ class TaskRunner:
         summary = summarize_attempt(out, task_id=self.task.task_id, policy=policy.name,
                                     wall_time_s=wall_time_s, check=check,
                                     pi_error_type=pi_error_type, request_limit_reached=limiter.reached)
+        summary["cost_limit_reached"] = limiter.cost_limit_reached
+        summary["run_cost_limit_usd"] = str(self.config.max_usd) if self.config.max_usd is not None else None
         (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
         return summary
