@@ -1,0 +1,168 @@
+{
+  "source": "https://github.com/exercism/python",
+  "license": "MIT (see EXERCISM_LICENSE)",
+  "commit": "479f11b44b02337b0413e805b948491c2179615a",
+  "exercises": [
+    "pig-latin",
+    "transpose",
+    "two-bucket",
+    "scale-generator",
+    "connect",
+    "grade-school",
+    "zipper",
+    "go-counting",
+    "rest-api",
+    "sgf-parsing",
+    "zebra-puzzle",
+    "forth",
+    "wordy",
+    "phone-number",
+    "affine-cipher",
+    "variable-length-quantity",
+    "pov",
+    "react",
+    "list-ops",
+    "tree-building",
+    "bowling",
+    "poker",
+    "book-store",
+    "dominoes"
+  ],
+  "origin": {
+    "pig-latin": "exercism_hidden",
+    "transpose": "exercism_hidden",
+    "two-bucket": "exercism_hidden",
+    "scale-generator": "exercism_hidden",
+    "connect": "exercism_hidden",
+    "grade-school": "exercism_hidden",
+    "zipper": "exercism_hidden",
+    "go-counting": "exercism_hidden",
+    "rest-api": "exercism_hidden",
+    "sgf-parsing": "exercism_hidden",
+    "zebra-puzzle": "exercism_hidden",
+    "forth": "exercism_hidden",
+    "wordy": "exercism_parsing",
+    "phone-number": "exercism_parsing",
+    "affine-cipher": "exercism_parsing",
+    "variable-length-quantity": "exercism_parsing",
+    "pov": "exercism_structures",
+    "react": "exercism_structures",
+    "list-ops": "exercism_structures",
+    "tree-building": "exercism_structures",
+    "bowling": "exercism_games",
+    "poker": "exercism_games",
+    "book-store": "exercism_games",
+    "dominoes": "exercism_games"
+  },
+  "selection": "All 24 Exercism exercises already in task_cases: the 12 of exercism_hidden (in its order), then exercism_parsing, exercism_structures and exercism_games (4 each, in their order). Built by build.py; the second 12 get hidden tests by exercism_hidden's rule.",
+  "hidden_tests": {
+    "pig-latin": {
+      "hidden": 23,
+      "visible_examples": 5
+    },
+    "transpose": {
+      "hidden": 12,
+      "visible_examples": 2
+    },
+    "two-bucket": {
+      "hidden": 11,
+      "visible_examples": 2
+    },
+    "scale-generator": {
+      "hidden": 17,
+      "visible_examples": 3
+    },
+    "connect": {
+      "hidden": 12,
+      "visible_examples": 2
+    },
+    "grade-school": {
+      "hidden": 20,
+      "visible_examples": 4
+    },
+    "zipper": {
+      "hidden": 14,
+      "visible_examples": 3
+    },
+    "go-counting": {
+      "hidden": 11,
+      "visible_examples": 2
+    },
+    "rest-api": {
+      "hidden": 9,
+      "visible_examples": 2
+    },
+    "sgf-parsing": {
+      "hidden": 23,
+      "visible_examples": 5
+    },
+    "zebra-puzzle": {
+      "hidden": 2,
+      "visible_examples": 0
+    },
+    "forth": {
+      "hidden": 54,
+      "visible_examples": 5
+    },
+    "wordy": {
+      "hidden": 31,
+      "visible_examples": 5
+    },
+    "phone-number": {
+      "hidden": 21,
+      "visible_examples": 4
+    },
+    "affine-cipher": {
+      "hidden": 16,
+      "visible_examples": 3
+    },
+    "variable-length-quantity": {
+      "hidden": 31,
+      "visible_examples": 5
+    },
+    "pov": {
+      "hidden": 15,
+      "visible_examples": 3
+    },
+    "react": {
+      "hidden": 14,
+      "visible_examples": 3
+    },
+    "list-ops": {
+      "hidden": 25,
+      "visible_examples": 5
+    },
+    "tree-building": {
+      "hidden": 13,
+      "visible_examples": 3
+    },
+    "bowling": {
+      "hidden": 31,
+      "visible_examples": 5
+    },
+    "poker": {
+      "hidden": 37,
+      "visible_examples": 5
+    },
+    "book-store": {
+      "hidden": 20,
+      "visible_examples": 4
+    },
+    "dominoes": {
+      "hidden": 13,
+      "visible_examples": 3
+    }
+  },
+  "hidden_tests_total": 475,
+  "layout": {
+    "seed/<module>.py": "exercises/practice/<ex>/<module>.py (stub)",
+    "seed/docs/<module>.md": ".docs/instructions.md + .docs/instructions.append.md",
+    "seed/<module>_examples_test.py": "<module>_test.py reduced to its first k test methods in file order, helpers kept (ast.unparse, so comments are dropped); k = 20% of the tests, at least 1, at most 5, and 0 when an exercise has only 2 tests",
+    "hidden/<module>_test.py": "exercises/practice/<ex>/<module>_test.py, unchanged; copied to _hidden/ in a scratch copy of the workspace only when grading",
+    "solution/<module>.py": ".meta/example.py (reference; never copied into the workspace)"
+  },
+  "modifications": [
+    "forth docs: appended an 'Exact exception messages' list, because the tests check 'illegal operation', which its instructions never state"
+  ],
+  "scoring": "check = all hidden tests pass; score = hidden tests passed per file (task.json score_tests), 475 in total"
+}

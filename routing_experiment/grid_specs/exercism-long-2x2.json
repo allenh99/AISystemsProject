@@ -1,0 +1,25 @@
+{
+  "description": "exercism_long: A=crusoe vs close (makora, ~1.25x) and far (morph, ~2.4x) at 32k/10k and 24k/7.5k (compaction at 69.5% of the window); arms fixed-A (shared), fixed-B, compaction-aware-multi, switch-at-request; 1 calibration run per provider per window, 2 evaluation repeats.",
+  "task": "routing_experiment/task_cases/exercism_long/task.json",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "provider_a": "crusoe/fp8",
+  "pairs": {
+    "close": {"provider": "makora/fp8", "feasibility": "results/feasibility-12"},
+    "far": {"provider": "morph/fp8", "feasibility": "results/feasibility-16"}
+  },
+  "provider_evidence": {"crusoe/fp8": "results/feasibility-12"},
+  "windows": [
+    {"name": "32k", "context_window": 32768, "reserve_tokens": 10000, "run_cap_usd": "0.09"},
+    {"name": "24k", "context_window": 24576, "reserve_tokens": 7500, "run_cap_usd": "0.12"}
+  ],
+  "repeats": 2,
+  "concurrency": 2,
+  "total_cap_usd": "2.00",
+  "already_spent_usd": "0.0105",
+  "request_bound_usd": "0.01",
+  "max_requests": 150,
+  "wall_time_seconds": 1200,
+  "max_output_tokens": 2048,
+  "margin_usd": "0.00008",
+  "tokens_per_byte": "0.269"
+}

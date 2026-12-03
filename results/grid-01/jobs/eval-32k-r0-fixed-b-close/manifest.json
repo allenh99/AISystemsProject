@@ -1,0 +1,25 @@
+{
+  "created": "2026-12-02T17:33:41.708285+00:00",
+  "run_id": "exercism_long-fixed-c69b24f69a75",
+  "task_id": "exercism_long",
+  "task_spec_sha256": "b28d19446b08be896692c0a891693e365c253846a48b49b4e9098b6bb8e6d465",
+  "task_seed_sha256": "7a428874c956522d5047774db079be85f1c874268284a6a4ad301f1da62eb897",
+  "prompt_sha256": "409cbd4da25a7d575e649676a5cf2e88fa673205f3798f9e1bcea147132b4be9",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "policy": "fixed",
+  "initial_provider": "makora/fp8",
+  "pi_bin": "pi",
+  "bridge_sha256": "82b3d9c217a95a1260d50d5b5bcf7f5a6e1939956f63ce88c3a01ed35d55fc1c",
+  "tools": "read,bash,edit,write",
+  "thinking": "off",
+  "compaction": {
+    "strategy": "pi-default",
+    "enabled": true,
+    "keepRecentTokens": 0,
+    "reserveTokens": 10000,
+    "effectiveContextWindow": 32768
+  },
+  "max_output_tokens": 2048,
+  "wall_time_limit_s": 1200,
+  "model_request_limit": 150
+}
