@@ -1,0 +1,133 @@
+starter,instance_id,repo,version,difficulty,files,lines,f2p,p2p,stmt_chars,arm64,patched
+yes,django__django-13128,django/django,3.2,1-4 hours,1,43,7,134,422,likely (pure Python),django/db/models/expressions.py
+yes,django__django-13212,django/django,3.2,1-4 hours,2,44,5,2,468,likely (pure Python),django/core/validators.py;django/forms/fields.py
+yes,django__django-13344,django/django,3.2,1-4 hours,3,32,2,356,1361,likely (pure Python),django/contrib/sessions/middleware.py;django/middleware/cache.py;django/middleware/security.py
+yes,django__django-13346,django/django,3.2,15 min - 1 hour,1,25,2,65,620,likely (pure Python),django/db/models/fields/json.py
+yes,django__django-13401,django/django,3.2,15 min - 1 hour,1,26,1,32,1234,likely (pure Python),django/db/models/fields/__init__.py
+yes,django__django-13449,django/django,3.2,1-4 hours,1,12,1,46,6278,likely (pure Python),django/db/models/expressions.py
+yes,django__django-13513,django/django,3.2,15 min - 1 hour,1,44,1,83,1158,likely (pure Python),django/views/debug.py
+yes,django__django-13837,django/django,3.2,1-4 hours,1,10,1,57,1643,likely (pure Python),django/utils/autoreload.py
+yes,pytest-dev__pytest-5787,pytest-dev/pytest,5.1,1-4 hours,1,232,2,123,3907,likely (pure Python),src/_pytest/reports.py
+yes,pytest-dev__pytest-5840,pytest-dev/pytest,5.1,15 min - 1 hour,2,27,2,51,625,likely (pure Python),src/_pytest/config/__init__.py;src/_pytest/pathlib.py
+yes,sympy__sympy-13852,sympy/sympy,1.1,1-4 hours,1,30,1,4,1892,likely (pure Python),sympy/functions/special/zeta_functions.py
+yes,sympy__sympy-13877,sympy/sympy,1.1,15 min - 1 hour,2,34,1,110,4361,likely (pure Python),sympy/matrices/matrices.py;sympy/utilities/randtest.py
+yes,sympy__sympy-13974,sympy/sympy,1.1,15 min - 1 hour,1,45,1,4,1044,likely (pure Python),sympy/physics/quantum/tensorproduct.py
+yes,sympy__sympy-14248,sympy/sympy,1.1,1-4 hours,3,65,2,433,583,likely (pure Python),sympy/printing/latex.py;sympy/printing/pretty/pretty.py;sympy/printing/str.py
+yes,sympy__sympy-14531,sympy/sympy,1.1,15 min - 1 hour,1,38,2,84,668,likely (pure Python),sympy/printing/str.py
+,django__django-10554,django/django,3.0,1-4 hours,2,11,2,23,2909,likely (pure Python),django/db/models/sql/compiler.py;django/db/models/sql/query.py
+,django__django-10973,django/django,3.0,15 min - 1 hour,1,37,5,0,357,likely (pure Python),django/db/backends/postgresql/client.py
+,django__django-11087,django/django,3.0,15 min - 1 hour,1,30,1,41,9252,likely (pure Python),django/db/models/deletion.py
+,django__django-11149,django/django,3.0,15 min - 1 hour,1,56,2,46,783,likely (pure Python),django/contrib/admin/options.py
+,django__django-11206,django/django,3.0,15 min - 1 hour,1,8,2,4,698,likely (pure Python),django/utils/numberformat.py
+,django__django-11265,django/django,3.0,15 min - 1 hour,1,11,1,30,3810,likely (pure Python),django/db/models/sql/query.py
+,django__django-11292,django/django,3.0,15 min - 1 hour,1,11,1,31,401,likely (pure Python),django/core/management/base.py
+,django__django-11333,django/django,3.0,15 min - 1 hour,2,10,1,2,1493,likely (pure Python),django/urls/base.py;django/urls/resolvers.py
+,django__django-11400,django/django,3.0,1-4 hours,3,26,6,58,799,likely (pure Python),django/contrib/admin/filters.py;django/db/models/fields/__init__.py;django/db/models/fields/reverse_related.py
+,django__django-11551,django/django,3.0,15 min - 1 hour,1,42,1,119,5413,likely (pure Python),django/contrib/admin/checks.py
+,django__django-11728,django/django,3.0,15 min - 1 hour,1,22,2,44,499,likely (pure Python),django/contrib/admindocs/utils.py
+,django__django-11734,django/django,3.0,15 min - 1 hour,3,10,1,275,832,likely (pure Python),django/db/models/fields/__init__.py;django/db/models/fields/related_lookups.py;django/db/models/sql/query.py
+,django__django-11749,django/django,3.0,15 min - 1 hour,1,10,1,34,1249,likely (pure Python),django/core/management/__init__.py
+,django__django-11141,django/django,3.1,15 min - 1 hour,1,10,1,24,829,likely (pure Python),django/db/migrations/loader.py
+,django__django-11848,django/django,3.1,15 min - 1 hour,1,10,2,43,626,likely (pure Python),django/utils/http.py
+,django__django-11885,django/django,3.1,1-4 hours,2,130,1,43,1296,likely (pure Python),django/contrib/admin/utils.py;django/db/models/deletion.py
+,django__django-11999,django/django,3.1,15 min - 1 hour,1,8,1,30,512,likely (pure Python),django/db/models/fields/__init__.py
+,django__django-12039,django/django,3.1,15 min - 1 hour,1,12,1,11,1245,likely (pure Python),django/db/backends/ddl_references.py
+,django__django-12050,django/django,3.1,15 min - 1 hour,1,19,1,10,347,likely (pure Python),django/db/models/sql/query.py
+,django__django-12155,django/django,3.1,15 min - 1 hour,2,23,1,6,777,likely (pure Python),django/contrib/admindocs/utils.py;django/contrib/admindocs/views.py
+,django__django-12325,django/django,3.1,1-4 hours,2,8,2,201,900,likely (pure Python),django/db/models/base.py;django/db/models/options.py
+,django__django-12406,django/django,3.1,15 min - 1 hour,2,17,3,165,1066,likely (pure Python),django/db/models/fields/related.py;django/forms/models.py
+,django__django-12713,django/django,3.1,15 min - 1 hour,1,30,1,58,257,likely (pure Python),django/contrib/admin/options.py
+,django__django-12774,django/django,3.1,15 min - 1 hour,1,12,1,41,1094,likely (pure Python),django/db/models/query.py
+,django__django-12754,django/django,3.2,15 min - 1 hour,1,10,1,112,860,likely (pure Python),django/db/migrations/autodetector.py
+,django__django-13195,django/django,3.2,15 min - 1 hour,3,22,5,382,2402,likely (pure Python),django/contrib/messages/storage/cookie.py;django/contrib/sessions/middleware.py;django/http/response.py
+,django__django-13279,django/django,3.2,15 min - 1 hour,1,9,9,346,432,likely (pure Python),django/contrib/sessions/backends/base.py
+,django__django-13315,django/django,3.2,15 min - 1 hour,1,12,1,146,285,likely (pure Python),django/forms/models.py
+,django__django-13820,django/django,3.2,15 min - 1 hour,1,14,1,24,2102,likely (pure Python),django/db/migrations/loader.py
+,django__django-13809,django/django,4.0,15 min - 1 hour,1,9,1,245,457,likely (pure Python),django/core/management/commands/runserver.py
+,django__django-14007,django/django,4.0,1-4 hours,1,21,1,12,1214,likely (pure Python),django/db/models/sql/compiler.py
+,django__django-14034,django/django,4.0,15 min - 1 hour,1,14,1,12,1131,likely (pure Python),django/forms/boundfield.py
+,django__django-14053,django/django,4.0,15 min - 1 hour,1,19,1,31,3108,likely (pure Python),django/contrib/staticfiles/storage.py
+,django__django-14122,django/django,4.0,15 min - 1 hour,1,11,1,26,463,likely (pure Python),django/db/models/sql/compiler.py
+,django__django-14140,django/django,4.0,15 min - 1 hour,1,12,4,199,1152,likely (pure Python),django/db/models/query_utils.py
+,django__django-14155,django/django,4.0,15 min - 1 hour,1,13,3,89,553,likely (pure Python),django/urls/resolvers.py
+,django__django-14170,django/django,4.0,15 min - 1 hour,2,38,2,76,1739,likely (pure Python),django/db/backends/base/operations.py;django/db/models/lookups.py
+,django__django-14311,django/django,4.0,15 min - 1 hour,1,9,1,59,605,likely (pure Python),django/utils/autoreload.py
+,django__django-14351,django/django,4.0,15 min - 1 hour,1,9,1,58,8541,likely (pure Python),django/db/models/lookups.py
+,django__django-14434,django/django,4.0,15 min - 1 hour,1,8,1,133,190,likely (pure Python),django/db/backends/base/schema.py
+,django__django-14631,django/django,4.0,1-4 hours,2,65,2,117,1399,likely (pure Python),django/forms/boundfield.py;django/forms/forms.py
+,django__django-14725,django/django,4.1,15 min - 1 hour,1,13,3,64,378,likely (pure Python),django/forms/models.py
+,django__django-15037,django/django,4.1,15 min - 1 hour,1,8,1,14,502,likely (pure Python),django/core/management/commands/inspectdb.py
+,django__django-15103,django/django,4.1,15 min - 1 hour,2,17,2,17,378,likely (pure Python),django/template/defaultfilters.py;django/utils/html.py
+,django__django-15128,django/django,4.1,1-4 hours,1,28,1,282,2662,likely (pure Python),django/db/models/sql/query.py
+,django__django-15252,django/django,4.1,15 min - 1 hour,1,8,2,34,1681,likely (pure Python),django/db/migrations/executor.py
+,django__django-15268,django/django,4.1,1-4 hours,1,13,3,130,1305,likely (pure Python),django/db/migrations/operations/models.py
+,django__django-15278,django/django,4.1,15 min - 1 hour,1,13,1,138,1222,likely (pure Python),django/db/backends/sqlite3/schema.py
+,django__django-15382,django/django,4.1,15 min - 1 hour,1,19,1,161,407,likely (pure Python),django/db/models/expressions.py
+,django__django-15503,django/django,4.1,1-4 hours,1,26,2,78,1797,likely (pure Python),django/db/models/fields/json.py
+,django__django-15554,django/django,4.1,15 min - 1 hour,1,47,1,41,1278,likely (pure Python),django/db/models/sql/query.py
+,django__django-15561,django/django,4.1,15 min - 1 hour,2,35,1,141,359,likely (pure Python),django/db/backends/base/schema.py;django/db/models/fields/__init__.py
+,django__django-15563,django/django,4.1,15 min - 1 hour,2,25,2,29,1727,likely (pure Python),django/db/models/sql/compiler.py;django/db/models/sql/subqueries.py
+,django__django-15732,django/django,4.2,15 min - 1 hour,1,32,1,125,599,likely (pure Python),django/db/backends/base/schema.py
+,django__django-15916,django/django,4.2,15 min - 1 hour,1,13,2,149,1744,likely (pure Python),django/forms/models.py
+,django__django-15957,django/django,4.2,1-4 hours,1,33,4,89,854,likely (pure Python),django/db/models/fields/related_descriptors.py
+,django__django-16032,django/django,4.2,15 min - 1 hour,2,11,2,77,778,likely (pure Python),django/db/models/fields/related_lookups.py;django/db/models/sql/query.py
+,django__django-16136,django/django,4.2,15 min - 1 hour,1,11,2,7,2087,likely (pure Python),django/views/generic/base.py
+,django__django-16256,django/django,4.2,15 min - 1 hour,2,55,9,53,2110,likely (pure Python),django/contrib/contenttypes/fields.py;django/db/models/fields/related_descriptors.py
+,django__django-16315,django/django,4.2,15 min - 1 hour,2,13,1,42,1298,likely (pure Python),django/db/models/query.py;django/db/models/sql/compiler.py
+,django__django-16454,django/django,5.0,15 min - 1 hour,1,10,1,45,2039,likely (pure Python),django/core/management/base.py
+,django__django-16502,django/django,5.0,15 min - 1 hour,1,27,1,4,1676,likely (pure Python),django/core/servers/basehttp.py
+,django__django-16560,django/django,5.0,1-4 hours,2,85,8,66,840,likely (pure Python),django/contrib/postgres/constraints.py;django/db/models/constraints.py
+,django__django-16631,django/django,5.0,1-4 hours,2,33,1,12,824,likely (pure Python),django/contrib/auth/__init__.py;django/contrib/auth/base_user.py
+,django__django-16661,django/django,5.0,15 min - 1 hour,1,10,1,36,1315,likely (pure Python),django/contrib/admin/options.py
+,django__django-16877,django/django,5.0,15 min - 1 hour,1,10,4,0,435,likely (pure Python),django/template/defaultfilters.py
+,django__django-16950,django/django,5.0,15 min - 1 hour,1,8,1,3,1443,likely (pure Python),django/forms/models.py
+,pylint-dev__pylint-4661,pylint-dev/pylint,2.10,15 min - 1 hour,2,18,1,0,995,likely (pure Python),pylint/config/__init__.py;setup.cfg
+,pylint-dev__pylint-6528,pylint-dev/pylint,2.14,15 min - 1 hour,2,35,4,171,2359,likely (pure Python),pylint/lint/expand_modules.py;pylint/lint/pylinter.py
+,pylint-dev__pylint-8898,pylint-dev/pylint,3.0,1-4 hours,3,32,1,18,3455,likely (pure Python),pylint/config/argument.py;pylint/utils/__init__.py;pylint/utils/utils.py
+,pytest-dev__pytest-5631,pytest-dev/pytest,5.0,15 min - 1 hour,1,19,1,15,2306,likely (pure Python),src/_pytest/compat.py
+,pytest-dev__pytest-6197,pytest-dev/pytest,5.2,1-4 hours,1,24,2,145,2749,likely (pure Python),src/_pytest/python.py
+,pytest-dev__pytest-7236,pytest-dev/pytest,5.4,15 min - 1 hour,1,11,1,51,2692,likely (pure Python),src/_pytest/unittest.py
+,pytest-dev__pytest-7324,pytest-dev/pytest,5.4,15 min - 1 hour,1,10,3,58,469,likely (pure Python),src/_pytest/mark/expression.py
+,pytest-dev__pytest-7490,pytest-dev/pytest,6.0,15 min - 1 hour,1,21,2,78,22778,likely (pure Python),src/_pytest/skipping.py
+,pytest-dev__pytest-8399,pytest-dev/pytest,6.3,15 min - 1 hour,2,10,1,59,1083,likely (pure Python),src/_pytest/python.py;src/_pytest/unittest.py
+,pytest-dev__pytest-10356,pytest-dev/pytest,7.2,1-4 hours,1,37,1,79,5278,likely (pure Python),src/_pytest/mark/structures.py
+,sphinx-doc__sphinx-7748,sphinx-doc/sphinx,3.1,15 min - 1 hour,1,90,2,12,381,likely (pure Python),sphinx/ext/autodoc/__init__.py
+,sphinx-doc__sphinx-7757,sphinx-doc/sphinx,3.1,15 min - 1 hour,1,25,1,33,652,likely (pure Python),sphinx/util/inspect.py
+,sphinx-doc__sphinx-7985,sphinx-doc/sphinx,3.2,15 min - 1 hour,1,17,2,3,1776,likely (pure Python),sphinx/builders/linkcheck.py
+,sphinx-doc__sphinx-8035,sphinx-doc/sphinx,3.2,15 min - 1 hour,1,46,1,2,725,likely (pure Python),sphinx/ext/autodoc/__init__.py
+,sphinx-doc__sphinx-8056,sphinx-doc/sphinx,3.2,15 min - 1 hour,1,13,1,40,1565,likely (pure Python),sphinx/ext/napoleon/docstring.py
+,sphinx-doc__sphinx-8120,sphinx-doc/sphinx,3.3,15 min - 1 hour,2,9,1,44,1855,likely (pure Python),sphinx/application.py;sphinx/locale/__init__.py
+,sphinx-doc__sphinx-8265,sphinx-doc/sphinx,3.3,15 min - 1 hour,1,18,1,22,1725,likely (pure Python),sphinx/pycode/ast.py
+,sphinx-doc__sphinx-8548,sphinx-doc/sphinx,3.4,1-4 hours,2,50,1,5,358,likely (pure Python),sphinx/ext/autodoc/__init__.py;sphinx/ext/autodoc/importer.py
+,sphinx-doc__sphinx-8593,sphinx-doc/sphinx,3.5,15 min - 1 hour,2,60,2,1,638,likely (pure Python),sphinx/ext/autodoc/__init__.py;sphinx/ext/autodoc/importer.py
+,sphinx-doc__sphinx-9229,sphinx-doc/sphinx,4.1,1-4 hours,1,17,1,13,3824,likely (pure Python),sphinx/ext/autodoc/__init__.py
+,sphinx-doc__sphinx-9461,sphinx-doc/sphinx,4.2,1-4 hours,3,52,3,59,2294,likely (pure Python),sphinx/domains/python.py;sphinx/ext/autodoc/__init__.py;sphinx/util/inspect.py
+,sphinx-doc__sphinx-9602,sphinx-doc/sphinx,4.2,15 min - 1 hour,1,12,1,45,1373,likely (pure Python),sphinx/domains/python.py
+,sphinx-doc__sphinx-10673,sphinx-doc/sphinx,5.2,15 min - 1 hour,3,26,1,9,1333,likely (pure Python),sphinx/directives/other.py;sphinx/environment/adapters/toctree.py;sphinx/environment/collectors/toctree.py
+,sphinx-doc__sphinx-11445,sphinx-doc/sphinx,7.1,15 min - 1 hour,1,14,2,8,1791,likely (pure Python),sphinx/util/rst.py
+,sphinx-doc__sphinx-10614,sphinx-doc/sphinx,7.2,15 min - 1 hour,1,11,1,5,3078,likely (pure Python),sphinx/ext/inheritance_diagram.py
+,sphinx-doc__sphinx-11510,sphinx-doc/sphinx,7.2,1-4 hours,1,36,2,7,5362,likely (pure Python),sphinx/directives/other.py
+,sympy__sympy-11618,sympy/sympy,1.0,15 min - 1 hour,1,14,1,4,252,likely (pure Python),sympy/geometry/point.py
+,sympy__sympy-12419,sympy/sympy,1.0,15 min - 1 hour,1,10,1,25,1141,likely (pure Python),sympy/matrices/expressions/matexpr.py
+,sympy__sympy-12489,sympy/sympy,1.0,1-4 hours,1,84,1,8,1214,likely (pure Python),sympy/combinatorics/permutations.py
+,sympy__sympy-13031,sympy/sympy,1.1,15 min - 1 hour,1,12,1,9,717,likely (pure Python),sympy/matrices/sparse.py
+,sympy__sympy-13615,sympy/sympy,1.1,15 min - 1 hour,1,12,1,70,201,likely (pure Python),sympy/sets/sets.py
+,sympy__sympy-13798,sympy/sympy,1.1,15 min - 1 hour,1,23,1,102,861,likely (pure Python),sympy/printing/latex.py
+,sympy__sympy-22080,sympy/sympy,1.10,15 min - 1 hour,2,12,3,91,645,likely (pure Python),sympy/printing/codeprinter.py;sympy/printing/precedence.py
+,sympy__sympy-22456,sympy/sympy,1.10,15 min - 1 hour,1,12,1,29,302,likely (pure Python),sympy/codegen/ast.py
+,sympy__sympy-23413,sympy/sympy,1.11,15 min - 1 hour,1,11,1,2,353,likely (pure Python),sympy/polys/matrices/normalforms.py
+,sympy__sympy-24443,sympy/sympy,1.12,15 min - 1 hour,1,55,1,1,687,likely (pure Python),sympy/combinatorics/homomorphisms.py
+,sympy__sympy-24661,sympy/sympy,1.12,15 min - 1 hour,1,23,1,27,351,likely (pure Python),sympy/parsing/sympy_parser.py
+,sympy__sympy-15599,sympy/sympy,1.4,15 min - 1 hour,1,18,1,80,1828,likely (pure Python),sympy/core/mod.py
+,sympy__sympy-15976,sympy/sympy,1.4,15 min - 1 hour,1,33,1,37,1053,likely (pure Python),sympy/printing/mathml.py
+,sympy__sympy-16792,sympy/sympy,1.5,15 min - 1 hour,1,16,1,54,1930,likely (pure Python),sympy/utilities/codegen.py
+,sympy__sympy-17318,sympy/sympy,1.5,15 min - 1 hour,2,9,1,10,2310,likely (pure Python),sympy/simplify/radsimp.py;sympy/simplify/sqrtdenest.py
+,sympy__sympy-18199,sympy/sympy,1.6,1-4 hours,1,50,1,113,300,likely (pure Python),sympy/ntheory/residue_ntheory.py
+,sympy__sympy-18211,sympy/sympy,1.6,15 min - 1 hour,1,9,1,54,832,likely (pure Python),sympy/core/relational.py
+,sympy__sympy-18698,sympy/sympy,1.6,15 min - 1 hour,1,11,1,147,458,likely (pure Python),sympy/polys/polytools.py
+,sympy__sympy-19346,sympy/sympy,1.7,15 min - 1 hour,1,10,1,40,480,likely (pure Python),sympy/printing/repr.py
+,sympy__sympy-19783,sympy/sympy,1.7,15 min - 1 hour,2,13,2,9,422,likely (pure Python),sympy/physics/quantum/dagger.py;sympy/physics/quantum/operator.py
+,sympy__sympy-20154,sympy/sympy,1.7,15 min - 1 hour,1,23,2,40,552,likely (pure Python),sympy/utilities/iterables.py
+,sympy__sympy-20438,sympy/sympy,1.8,15 min - 1 hour,3,20,2,93,1269,likely (pure Python),sympy/core/relational.py;sympy/sets/handlers/comparison.py;sympy/sets/handlers/issubset.py
+,sympy__sympy-21379,sympy/sympy,1.9,15 min - 1 hour,1,12,1,91,1781,likely (pure Python),sympy/core/mod.py
+,sympy__sympy-21596,sympy/sympy,1.9,15 min - 1 hour,1,37,1,46,568,likely (pure Python),sympy/sets/handlers/intersection.py
