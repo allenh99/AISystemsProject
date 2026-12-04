@@ -262,3 +262,61 @@ with today's measured speed. Today's interval just reaches zero (−3 to +28),
 because the two providers were only 1.25× apart in speed. At 32k the same
 measure is about +2. A workload where compaction is about half the cost is what
 moves the router off the line.
+
+## 16k repeat with all three arms concurrent (Dec 3): `window16k-03`
+
+The same 15 instances with fixed Morph, fixed DeepInfra flex and the router
+running concurrently per instance; $1.77, every run completed. Tables:
+`results/swebench-window16k-03/results.csv`; advantage estimates:
+`results/swebench-window16k-03/report.json`.
+
+| Arm | Resolved | Cost | Model time | Requests | Compactions | Compaction share | Truncated runs |
+|---|---|---|---|---|---|---|---|
+| Fixed Morph | 5/15 | $0.75 | 101 min | 1,220 | 183 | 48% | 8 |
+| Fixed DeepInfra | 7/15 | $0.49 | 134 min | 1,196 | 188 | 48% | 5 |
+| Router | 2/15 | $0.56 | 90 min | 897 | 172 | 37% | 10 |
+
+Same-day speeds: Morph agent requests 0.57 s to first token and 176 tok/s.
+DeepInfra agent requests 1.21 s and 168 tok/s; DeepInfra compaction calls
+0.94 s and 202 tok/s. DeepInfra also had 45 failed attempts in its fixed arm,
+mostly retried successfully.
+
+### Router advantage over the static line, all batches, one method
+
+Costs are measured. The router's own calls are at their actual times. The
+other provider's time is modelled from that batch's same-day speeds, measured
+in the fixed arms. 95% CI by bootstrap over runs.
+
+| Batch | Router vs all-Morph | All-DeepInfra vs all-Morph | Keeps of Morph's speed | Pays of Morph's extra cost | Advantage |
+|---|---|---|---|---|---|
+| 32k (35 runs) | −7.2% cost, +28.0% time | 0.66× cost, 2.54× time | 82% | 79% | +3.2% (−0.1, +5.6) |
+| 16k-02 (15) | −20.5% cost, +13.0% time | 0.68× cost, 1.26× time | 50% | 35% | +15.1% (−3.5, +26.8) |
+| 16k-03 (15) | −21.3% cost, +2.0% time | 0.66× cost, 1.19× time | 89% | 37% | +52.5% (+28.2, +67.7) |
+| **16k pooled (30)** | **−20.9% cost, +7.1% time** | 0.67× cost, 1.22× time | 68% | 36% | **+31.7% (+16.1, +44.9)** |
+
+Same-day DeepInfra was only about 1.2× slower than Morph at 16k, so the line
+is short and per-batch estimates are noisy. Under one fixed DeepInfra speed
+(the 32k days': 3.26 s / 81 tok/s for agent requests, 2.77 s / 88 tok/s for
+compaction calls) the 16k advantage is +18.9% (16k-02), +17.2% (16k-03) and
+**+18.0% pooled (CI +15.6 to +20.4)**, with the router about 76% slower than
+all-Morph.
+
+**Correctness at 16k, pooled:** Morph 11/30, DeepInfra 13/30, router 8/30.
+Neither difference is significant (Fisher exact p = 0.58 against Morph,
+p = 0.28 against DeepInfra). The router's agent requests are treated like
+Morph's. Its compaction summaries come from DeepInfra, but the fixed-DeepInfra
+arm, whose summaries also all come from DeepInfra, resolved the most.
+
+## Headline
+
+- **32k, standard SWE-bench:** compaction is about 22% of cost. Routing
+  compactions saves 7% for +28% model time, which is on the static line
+  (advantage +3%, CI −0.1 to +5.6).
+- **16k:** compaction is about 48% of cost. The router saves 21% for +7% model
+  time at same-day speeds. Its advantage over any static mix of the two
+  providers is +32% (CI +16 to +45), or +18% (CI +16 to +20) at a fixed slower
+  DeepInfra speed.
+- **No detectable effect on correctness.** The smaller window lowers
+  correctness for every arm.
+
+Total spend across all of these experiments: about $7.60.
