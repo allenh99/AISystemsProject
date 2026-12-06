@@ -9,8 +9,9 @@ from unittest import mock
 
 from decimal import Decimal
 
-from routing_experiment.swebench_runner import (BRIDGE, EXTENSION, TEST_PATH, JournalCostCap, RunConfig,
-                                                changed_paths, journal_spend, pi_command, pi_env, run,
+from routing_experiment.swebench_runner import (BRIDGE, EXTENSION, STRATEGIES, STRATEGY_DIR, TEST_PATH,
+                                                JournalCostCap, RunConfig, changed_paths, journal_spend,
+                                                pi_command, pi_env, run, strategy_fingerprint,
                                                 write_agent_dir)
 
 HERE = Path(__file__).resolve().parent
@@ -40,6 +41,27 @@ class UnitTest(unittest.TestCase):
         self.assertIn("--no-extensions", cmd)
         self.assertEqual(cmd[cmd.index("--extension") + 1], str(EXTENSION))
 
+    def test_strategy_extension_loads_after_the_bridge(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cmd = pi_command(cfg(Path(tmp), gateway_provider="morph/fp8", compaction_strategy="ledger-code"))
+            default = pi_command(cfg(Path(tmp), gateway_provider="morph/fp8"))
+        exts = [cmd[i + 1] for i, a in enumerate(cmd) if a == "--extension"]
+        self.assertEqual(exts, [str(EXTENSION), str(BRIDGE), str(STRATEGY_DIR / "ledger-code.ts")])
+        self.assertEqual([default[i + 1] for i, a in enumerate(default) if a == "--extension"],
+                         [str(EXTENSION), str(BRIDGE)])
+
+    def test_every_strategy_file_exists_and_is_fingerprinted(self):
+        for name, file in STRATEGIES.items():
+            fp = strategy_fingerprint(name)
+            self.assertEqual(fp["name"], name)
+            if file:
+                self.assertTrue((STRATEGY_DIR / file).exists(), file)
+                self.assertEqual(len(fp["sha256"]), 64)
+            else:
+                self.assertIsNone(fp["sha256"])
+        with self.assertRaises(ValueError):
+            strategy_fingerprint("nope")
+
     def test_pi_env_is_minimal(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {
                 "OPENROUTER_API_KEY": "real-key", "AWS_SECRET_ACCESS_KEY": "x", "MOCK_KEY": "k"}):
@@ -49,6 +71,8 @@ class UnitTest(unittest.TestCase):
         self.assertEqual(env["MOCK_KEY"], "k")
         self.assertEqual(env["PI_DOCKER_CONTAINER"], "box")
         self.assertEqual(env["PI_DOCKER_WORKDIR"], "/testbed")
+        self.assertEqual(env["PI_SUMMARY_MAX_TOKENS"], "8192")  # strategies get Pi's summary output limit
+        self.assertEqual(env["PI_STRATEGY_MAX_FAILED_COMPACTIONS"], "3")
 
     def test_agent_dir_points_at_base_url_with_window(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -264,6 +288,65 @@ class DockerIntegrationTest(unittest.TestCase):
         self.assertIn("stay_after_compaction", routing["reasons"])
         self.assertIn("router_config_sha256", summary)
         self.assertTrue(all(c["response_time_s"] is not None for c in summary["billing"]["calls"]))
+
+
+    def _router_run(self, strategy: str):
+        from routing_experiment.scripted_llm_server import serve
+
+        big = {"tool": "bash", "args": {"command": "seq 1 3000"}}
+        script = [big] * 5 + [{"text": "Done."}]
+        window, reserve = 8000, 2000
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "router.json"
+            config.write_text(json.dumps({
+                "schema": "compaction_aware_router/v1", "model": "scripted-model",
+                "providers": ["alpha/fp8", "beta/fp8"], "start_provider": "alpha/fp8",
+                "lambda_usd_per_s": 0.0, "tau_s": 600, "alpha": 0.2, "threshold_tokens": window - reserve,
+                "cold_cached_tokens": 512, "heavy_uncached_tokens": 3000, "tokens_per_byte": 0.264,
+                "forecast": {"agent_output": 150, "compaction_output": 1200, "warm_cached_frac": 0.8, "growth": 600},
+                "prices": {"alpha/fp8": {"input": 1.0, "cached": 0.01, "output": 10.0},
+                           "beta/fp8": {"input": 1.0, "cached": 1.0, "output": 1.0}},
+                "priors": {"alpha/fp8": {"ttft": 0.5, "heavy_ttft": 0.6, "spt": 0.003},
+                           "beta/fp8": {"ttft": 3.0, "heavy_ttft": 4.0, "spt": 0.008}}}))
+            log = Path(tmp) / "llm.jsonl"
+            server = serve(script, log, stateful=True)
+            try:
+                summary = run(cfg(Path(tmp), router_config=config, max_usd=Decimal("1"), base_url="",
+                                  context_window=window, reserve_tokens=reserve, max_output_tokens=1024,
+                                  pi_max_retries=0, compaction_strategy=strategy,
+                                  openrouter_base_url=f"http://127.0.0.1:{server.server_address[1]}/v1"),
+                              api_key="mock-openrouter-key")
+            finally:
+                server.shutdown()
+                server.server_close()
+            served = [json.loads(line) for line in log.read_text().splitlines()]
+        return summary, served
+
+    def test_llm_strategy_summary_calls_are_tagged_and_routed_as_compactions(self):
+        """ledger-code makes its own summary call; the bridge's headers must reach the gateway with it."""
+        summary, served = self._router_run("ledger-code")
+        self.assertIsNone(summary["error"])
+        self.assertEqual(summary["compaction_strategy"]["name"], "ledger-code")
+        comp = [r for r in served if r["compaction"]]
+        agent = [r for r in served if not r["compaction"]]
+        self.assertGreaterEqual(len(comp), 1)
+        self.assertEqual({r["provider"] for r in comp}, {"beta/fp8"})  # routed as compaction calls
+        self.assertEqual({r["provider"] for r in agent}, {"alpha/fp8"})
+        self.assertTrue(all("Additional focus: Keep the entire summary under 1500 words" in r["last_user_tail"]
+                            for r in comp))
+        self.assertEqual(summary["billing"]["routing"]["compaction_calls"], len(comp))
+        self.assertEqual(summary["billing"]["compaction_count"], len(comp))
+        self.assertEqual(summary["agent"]["compactions_failed"], 0)
+        self.assertGreaterEqual(summary["agent"]["compactions_succeeded"], 1)
+
+    def test_truncate_task_compacts_without_any_model_call(self):
+        summary, served = self._router_run("truncate-task")
+        self.assertIsNone(summary["error"])
+        self.assertEqual([r for r in served if r["compaction"]], [])
+        self.assertGreaterEqual(summary["agent"]["compactions_succeeded"], 1)
+        self.assertEqual(summary["agent"]["compactions_failed"], 0)
+        self.assertEqual(summary["billing"]["routing"]["compaction_calls"], 0)
+
 
 
 if __name__ == "__main__":

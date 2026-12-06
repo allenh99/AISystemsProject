@@ -1,6 +1,8 @@
 """Paired SWE-bench runs: every instance under every arm, with a hard total spend cap.
 
-An arm is NAME=fixed:<openrouter endpoint tag> or NAME=router:<router config path>.
+An arm is NAME=fixed:<openrouter endpoint tag> or NAME=router:<router config path>,
+optionally followed by ,strategy=<compaction strategy> (default pi-default), e.g.
+ledger=fixed:morph/fp8,strategy=ledger-code.
 Jobs are ordered instance by instance (arm order rotates per instance) and run
 concurrently, so the arms of one instance usually run at the same time and see
 the same provider conditions.
@@ -29,21 +31,27 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from decimal import Decimal
 from pathlib import Path
 
-from routing_experiment.swebench_runner import journal_spend
+from routing_experiment.swebench_runner import STRATEGIES, journal_spend
 
 MANIFESTS = Path(__file__).parent / "swebench_manifests"
 BOUND = Decimal("0.01")
 
 
-def parse_arm(text: str) -> tuple[str, str, str]:
+def parse_arm(text: str) -> tuple[str, str, str, str]:
     name, _, spec = text.partition("=")
+    spec, _, option = spec.partition(",")
     kind, _, value = spec.partition(":")
     if not name or kind not in ("fixed", "router") or not value:
-        raise argparse.ArgumentTypeError("arm must be NAME=fixed:<endpoint> or NAME=router:<config>")
-    return name, kind, value
+        raise argparse.ArgumentTypeError("arm must be NAME=fixed:<endpoint> or NAME=router:<config>[,strategy=<s>]")
+    strategy = "pi-default"
+    if option:
+        key, _, strategy = option.partition("=")
+        if key != "strategy" or strategy not in STRATEGIES:
+            raise argparse.ArgumentTypeError(f"arm option must be strategy=<one of {', '.join(STRATEGIES)}>")
+    return name, kind, value, strategy
 
 
-def jobs(instances: list[str], arms: list[tuple[str, str, str]], repeats: int = 1) -> list[tuple[str, tuple[str, str, str]]]:
+def jobs(instances: list[str], arms: list[tuple], repeats: int = 1) -> list[tuple[str, tuple]]:
     """(instance key, arm) in run order; with repeats > 1 the key is r<k>/<instance>."""
     out = []
     for r in range(repeats):
@@ -57,20 +65,25 @@ def jobs(instances: list[str], arms: list[tuple[str, str, str]], repeats: int = 
 def run_spend(folder: Path) -> Decimal:
     summary = folder / "summary.json"
     if summary.exists():
-        billing = json.loads(summary.read_text()).get("billing") or {}
-        return Decimal(str(billing.get("total_cost_usd") or 0))
+        cost = (json.loads(summary.read_text()).get("billing") or {}).get("total_cost_usd")
+        if cost is not None:
+            return Decimal(str(cost))
+    # No summary, or its total is null because a charge was still pending: the
+    # journal has every inline cost (in-flight requests counted at the bound).
     return journal_spend(folder / "journals" / "gateway.jsonl", BOUND)
 
 
-def command(args: argparse.Namespace, iid: str, arm: tuple[str, str, str], out: Path) -> list[str]:
-    _, kind, value = arm
+def command(args: argparse.Namespace, iid: str, arm: tuple, out: Path) -> list[str]:
+    kind, value = arm[1], arm[2]
+    strategy = arm[3] if len(arm) > 3 else "pi-default"
     cmd = [sys.executable, "-m", "routing_experiment.swebench_runner",
            "--manifest", str(MANIFESTS / f"{iid.split('/')[-1]}.json"), "--output-dir", str(out),
            "--model", args.model, "--max-usd", str(args.per_run_cap_usd), "--env-file", str(args.env_file),
            "--context-window", str(args.context_window), "--reserve-tokens", str(args.reserve_tokens),
            "--max-requests", str(args.max_requests), "--timeout", str(args.timeout),
            "--swebench-python", args.swebench_python, "--summary-max-words", str(args.summary_max_words),
-           "--grade"]
+           "--compaction-strategy", strategy, "--keep-recent-tokens", str(args.keep_recent_tokens),
+           "--max-output-tokens", str(args.max_output_tokens), "--grade"]
     cmd += ["--gateway-provider", value] if kind == "fixed" else ["--router-config", value]
     return cmd
 
@@ -82,7 +95,10 @@ def row(iid: str, arm: str, folder: Path) -> dict:
     s = json.loads((folder / "summary.json").read_text())
     b, g, routing = s.get("billing") or {}, s.get("grade") or {}, (s.get("billing") or {}).get("routing") or {}
     gs = s.get("grade_stashed") or {}
-    return {**r, "error": s.get("error"), "resolved": g.get("resolved"),
+    agent = s.get("agent") or {}
+    return {**r, "strategy": (s.get("compaction_strategy") or {}).get("name", "pi-default"),
+            "compactions_failed": agent.get("compactions_failed"),
+            "error": s.get("error"), "resolved": g.get("resolved"),
             "f2p_passed": (g.get("fail_to_pass") or {}).get("passed"),
             "p2p_failed": (g.get("pass_to_pass") or {}).get("failed"),
             "patch_bytes": (s.get("patch") or {}).get("bytes"), "stashed_resolved": gs.get("resolved"),
@@ -110,6 +126,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--swebench-python", default=sys.executable)
     ap.add_argument("--repeats", type=int, default=1, help="run every instance x arm this many times (r1/, r2/, ...)")
     ap.add_argument("--summary-max-words", type=int, default=1500)
+    ap.add_argument("--keep-recent-tokens", type=int, default=0)
+    ap.add_argument("--max-output-tokens", type=int, default=8192,
+                    help="Pi's maxTokens and the strategies' summary limit (16384 for the strategy ablation)")
     args = ap.parse_args(argv)
     for iid in args.instances:
         if not (MANIFESTS / f"{iid}.json").exists():
@@ -118,7 +137,8 @@ def main(argv: list[str] | None = None) -> int:
     root.mkdir(parents=True, exist_ok=True)
     spec = {"instances": args.instances, "arms": args.arms, "per_run_cap_usd": str(args.per_run_cap_usd),
             "model": args.model, "context_window": args.context_window, "reserve_tokens": args.reserve_tokens,
-            "repeats": args.repeats, "summary_max_words": args.summary_max_words}
+            "repeats": args.repeats, "summary_max_words": args.summary_max_words,
+            "keep_recent_tokens": args.keep_recent_tokens, "max_output_tokens": args.max_output_tokens}
     spec_path = root / "spec.json"
     if spec_path.exists() and json.loads(spec_path.read_text()) != json.loads(json.dumps(spec)):
         ap.error("spec.json differs from these arguments; use a new --output-dir")
@@ -172,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"done": f"{iid}/{arm[0]}", "cost_usd": str(cost)}), flush=True)
         return cost
 
-    in_flight: dict[Future, tuple[str, tuple[str, str, str]]] = {}
+    in_flight: dict[Future, tuple[str, tuple]] = {}
     skipped = []
     with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
         while todo or in_flight:

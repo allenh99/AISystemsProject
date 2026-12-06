@@ -45,6 +45,16 @@ from routing_experiment.docker_backend import Sandbox, SandboxConfig, SandboxErr
 HERE = Path(__file__).resolve().parent
 EXTENSION = HERE / "pi_docker_tools.ts"
 BRIDGE = HERE / "pi-compaction.ts"
+STRATEGY_DIR = HERE / "pi_strategies"
+# Compaction strategies for the ablation: name -> Pi extension (None: Pi's built-in summarizer).
+STRATEGIES: dict[str, str | None] = {
+    "pi-default": None,
+    "truncate-task": "truncate-task.ts",
+    "ledger-code": "ledger-code.ts",
+    "ledger": "ledger.ts",
+    "full-replace": "full-replace.ts",
+    "extractive": "extractive.ts",
+}
 TEST_PATH = re.compile(r"(^|/)(tests?|testing)(/|$)|(^|/)test_[^/]*\.py$|_tests?\.py$|(^|/)conftest\.py$")
 
 PROMPT = """You are working in a checkout of the {repo} repository at /testbed.
@@ -92,6 +102,26 @@ class RunConfig:
     summary_max_words: int = 1500
     openrouter_base_url: str = "https://openrouter.ai/api/v1"  # tests point this at a mock
     pi_max_retries: int = 6
+    compaction_strategy: str = "pi-default"
+    keep_recent_tokens: int = 0
+    # A strategy extension that keeps failing aborts the run after this many failed compactions in a row.
+    strategy_max_failed_compactions: int = 3
+
+
+def strategy_extension(name: str) -> Path | None:
+    if name not in STRATEGIES:
+        raise ValueError(f"unknown compaction strategy {name!r}")
+    file = STRATEGIES[name]
+    return STRATEGY_DIR / file if file else None
+
+
+def strategy_fingerprint(name: str) -> dict:
+    """Name plus a hash of the extension and its shared helper, so results record the exact code."""
+    ext = strategy_extension(name)
+    if ext is None:
+        return {"name": name, "extension": None, "sha256": None}
+    digest = hashlib.sha256(ext.read_bytes() + (STRATEGY_DIR / "_common.ts").read_bytes()).hexdigest()
+    return {"name": name, "extension": ext.name, "sha256": digest}
 
 
 class JournalCostCap:
@@ -102,10 +132,13 @@ class JournalCostCap:
     was billed), and each started request without a finish counts the bound.
     """
 
-    def __init__(self, policy: Any, journal: Path, max_usd: Decimal, bound: Decimal) -> None:
+    def __init__(self, policy: Any, journal: Path, max_usd: Decimal, bound: Decimal,
+                 spent_fn: Any = None) -> None:
         if not max_usd.is_finite() or max_usd <= 0 or bound < 0:
             raise ValueError("max_usd must be positive and bound nonnegative")
         self.policy, self.journal, self.max_usd, self.bound = policy, journal, max_usd, bound
+        # spent_fn: a shared total across several gateways (e.g. one per Pi process), read before every dispatch.
+        self.spent_fn = spent_fn
         self.name = policy.name
         self.reached = False
         self._lock = threading.Lock()
@@ -115,7 +148,7 @@ class JournalCostCap:
         return self.policy
 
     def spent(self) -> Decimal:
-        return journal_spend(self.journal, self.bound)
+        return self.spent_fn() if self.spent_fn else journal_spend(self.journal, self.bound)
 
     def choose(self, request: Any, state: Any) -> Any:
         with self._lock:
@@ -182,7 +215,7 @@ def write_agent_dir(agent_dir: Path, cfg: RunConfig) -> None:
 def write_settings(host_cwd: Path, cfg: RunConfig) -> None:
     (host_cwd / ".pi").mkdir(parents=True, exist_ok=True)
     (host_cwd / ".pi" / "settings.json").write_text(json.dumps({
-        "compaction": {"enabled": True, "reserveTokens": cfg.reserve_tokens, "keepRecentTokens": 0},
+        "compaction": {"enabled": True, "reserveTokens": cfg.reserve_tokens, "keepRecentTokens": cfg.keep_recent_tokens},
         # Same retry policy as the task harness: rides out bursts of 429s (~2 minutes).
         "retry": {"enabled": cfg.pi_max_retries > 0, "maxRetries": cfg.pi_max_retries, "baseDelayMs": 2000}}))
 
@@ -191,10 +224,15 @@ def pi_command(cfg: RunConfig, session_dir: Path | None = None) -> list[str]:
     # --no-builtin-tools: the only tools are the four Docker-routed ones.
     # In gateway mode the compaction bridge reports Pi's compactions to the gateway.
     session = ["--session-dir", str(session_dir)] if session_dir else ["--no-session"]
+    # Order matters: the bridge must load before a strategy extension, so its
+    # session_before_compact handler has opened the compaction (and can hand the
+    # strategy its routing headers) before the strategy makes its summary call.
     bridge = ["--extension", str(BRIDGE)] if cfg.gateway_provider or cfg.router_config else []
+    ext = strategy_extension(cfg.compaction_strategy)
+    strategy = ["--extension", str(ext)] if ext else []
     return [cfg.pi_bin, "--mode", "rpc", *session, "--approve", "--no-builtin-tools", "--no-mcp",
             "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files",
-            "--thinking", "off", "--extension", str(EXTENSION), *bridge,
+            "--thinking", "off", "--extension", str(EXTENSION), *bridge, *strategy,
             "--provider", cfg.provider, "--model", cfg.model]
 
 
@@ -207,7 +245,10 @@ def pi_env(cfg: RunConfig, agent_dir: Path, container: str, manifest: dict,
     env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "TMPDIR") if k in os.environ}
     env.update(PI_CODING_AGENT_DIR=str(agent_dir), PI_OFFLINE="1", PI_SKIP_VERSION_CHECK="1", PI_TELEMETRY="0",
                PI_DOCKER_CONTAINER=container, PI_DOCKER_WORKDIR=manifest.get("workdir", "/testbed"),
-               PI_DOCKER_PRELUDE=manifest.get("prelude", ""))
+               PI_DOCKER_PRELUDE=manifest.get("prelude", ""),
+               # Strategy extensions: same summary output limit as Pi's built-in summarizer.
+               PI_SUMMARY_MAX_TOKENS=str(cfg.max_output_tokens),
+               PI_STRATEGY_MAX_FAILED_COMPACTIONS=str(cfg.strategy_max_failed_compactions))
     if gateway:
         env.update(ROUTING_GATEWAY_TOKEN=gateway["token"], ROUTING_RUN_ID=gateway["run_id"],
                    ROUTING_GATEWAY_URL=gateway["origin"])
@@ -218,7 +259,8 @@ def pi_env(cfg: RunConfig, agent_dir: Path, container: str, manifest: dict,
 
 
 @contextmanager
-def gateway_session(cfg: RunConfig, out: Path, run_id: str, api_key: str) -> Iterator[dict[str, Any]]:
+def gateway_session(cfg: RunConfig, out: Path, run_id: str, api_key: str,
+                    shared_spent: Any = None) -> Iterator[dict[str, Any]]:
     """An in-process gateway (pinned endpoint or router), with request and dollar limits."""
     from routing_experiment.gateway import GatewayServer
     from routing_experiment.openrouter import OpenRouterClient
@@ -238,7 +280,8 @@ def gateway_session(cfg: RunConfig, out: Path, run_id: str, api_key: str) -> Ite
     else:
         inner, provider = FixedPolicy(cfg.gateway_provider), cfg.gateway_provider
     policy: Any = RequestLimitPolicy(inner, cfg.max_requests)
-    cap = JournalCostCap(policy, journal_path, cfg.max_usd, cfg.request_bound_usd) if cfg.max_usd else None
+    cap = (JournalCostCap(policy, journal_path, cfg.max_usd, cfg.request_bound_usd, shared_spent)
+           if cfg.max_usd else None)
     client = OpenRouterClient(api_key, base_url=cfg.openrouter_base_url, timeout_s=180)
     token = secrets.token_urlsafe(24)
     with Journal(journal_path) as journal:
@@ -308,6 +351,8 @@ def usage_from_events(events: list[dict]) -> dict:
     tools = [e for e in events if e.get("type") == "tool_execution_end"]
     compactions = [e for e in events if e.get("type") in ("compaction_end", "auto_compaction_end")]
     return {"assistant_turns": len(turns), "tool_calls": len(tools), "compactions": len(compactions),
+            "compactions_succeeded": sum(1 for e in compactions if e.get("result")),
+            "compactions_failed": sum(1 for e in compactions if not e.get("result")),
             "stop_reason": turns[-1].get("stopReason") if turns else None}
 
 
@@ -350,6 +395,7 @@ def run(cfg: RunConfig, api_key: str | None = None) -> dict:
     start = time.monotonic()
     patch = stashed = ""
     gateway: dict[str, Any] | None = None
+    summary["compaction_strategy"] = strategy_fingerprint(cfg.compaction_strategy)
     if cfg.router_config:
         summary["router_config_sha256"] = hashlib.sha256(Path(cfg.router_config).read_bytes()).hexdigest()
     with (gateway_session(cfg, out, f"{iid}-{secrets.token_hex(6)}", api_key or "")
@@ -383,6 +429,9 @@ def run(cfg: RunConfig, api_key: str | None = None) -> dict:
                 elif summary["error"] is None and summary["agent"]["stop_reason"] == "error":
                     # Pi gave up on a request (e.g. an upstream 402/5xx after its retries).
                     summary["error"] = "agent_error"
+                elif summary["error"] is None and summary["agent"]["stop_reason"] == "aborted":
+                    # e.g. a strategy extension aborted after repeated failed compactions.
+                    summary["error"] = "agent_aborted"
                 if not sandbox.running():
                     raise SandboxError("container_died")
                 patch = sandbox.export_diff()
@@ -404,7 +453,7 @@ def run(cfg: RunConfig, api_key: str | None = None) -> dict:
     if stashed:
         (out / "stashed.patch").write_text(stashed)
     summary["stashed_patch_bytes"] = len(stashed.encode())
-    gradable = summary["error"] in (None, "agent_timeout", "agent_output_truncated",
+    gradable = summary["error"] in (None, "agent_timeout", "agent_output_truncated", "agent_aborted",
                                     "cost_limit_reached", "request_limit_reached")
     if cfg.grade and patch and gradable:
         summary["grade"] = grade(cfg, iid, manifest["dataset"], patch, out)
@@ -441,6 +490,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-output-tokens", type=int, default=8192)
     ap.add_argument("--summary-max-words", type=int, default=1500,
                     help="gateway mode: ask compaction summaries to stay under this many words (0: off)")
+    ap.add_argument("--compaction-strategy", choices=list(STRATEGIES), default="pi-default",
+                    help="compaction strategy (Pi extension in pi_strategies/; pi-default = built-in)")
+    ap.add_argument("--keep-recent-tokens", type=int, default=0)
     ap.add_argument("--grade", action="store_true")
     ap.add_argument("--swebench-python")
     args = ap.parse_args(argv)
@@ -466,7 +518,8 @@ def main(argv: list[str] | None = None) -> int:
                     swebench_python=args.swebench_python,
                     gateway_provider=args.gateway_provider, router_config=args.router_config,
                     max_usd=args.max_usd, max_requests=args.max_requests,
-                    summary_max_words=args.summary_max_words)
+                    summary_max_words=args.summary_max_words,
+                    compaction_strategy=args.compaction_strategy, keep_recent_tokens=args.keep_recent_tokens)
     summary = run(cfg, key)
     brief = {k: summary.get(k) for k in ("instance_id", "error", "agent", "patch", "grade")}
     if "billing" in summary:

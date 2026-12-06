@@ -51,13 +51,31 @@ export default function compactionBridge(pi: ExtensionAPI) {
     ready = await notify({ event: "bridge_ready" }, ctx);
   });
 
+  function routingHeaders(): Record<string, string> {
+    return {
+      "X-Routing-Run-Id": runId!,
+      "X-Routing-Bridge-Id": bridgeId,
+      "X-Routing-Phase": !ready || poisoned ? "invalid" : active ? "compaction" : "agent",
+      "X-Routing-Compaction-Id": active?.id ?? "",
+    };
+  }
+
   pi.on("before_provider_headers", (event, ctx) => {
     if (!ready || poisoned) void ctx.abort();
-    event.headers["X-Routing-Run-Id"] = runId;
-    event.headers["X-Routing-Bridge-Id"] = bridgeId;
-    event.headers["X-Routing-Phase"] = !ready || poisoned ? "invalid" : active ? "compaction" : "agent";
-    event.headers["X-Routing-Compaction-Id"] = active?.id ?? "";
+    Object.assign(event.headers, routingHeaders());
   });
+
+  // Compaction strategies in pi_strategies/ make their own summary call with
+  // modelRegistry.complete(), which bypasses before_provider_headers. They get
+  // the acknowledged compaction headers here instead. Only valid while this
+  // bridge has an acknowledged compaction open, so a strategy loaded before the
+  // bridge (or called outside a compaction) fails instead of posing as an agent call.
+  (globalThis as Record<symbol, unknown>)[Symbol.for("routing_experiment.compactionBridge")] = {
+    compactionHeaders(): Record<string, string> {
+      if (!ready || poisoned || !active) throw new Error("no acknowledged compaction is open");
+      return routingHeaders();
+    },
+  };
 
   pi.on("session_before_compact", async (event, ctx) => {
     if (!ready || poisoned || active) { fail(ctx); return { cancel: true }; }

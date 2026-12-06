@@ -129,5 +129,83 @@ class EndToEndMockTests(unittest.TestCase):
                 server.server_close()
 
 
+@unittest.skipUnless(HAS_COMPACTBENCH and PI_BIN, "needs compactbench and PI_BIN_FOR_TESTS")
+class GatewayModeTests(unittest.TestCase):
+    """Billable mode offline: every Pi process behind its own gateway, forwarding to the mock."""
+
+    def _launcher(self, tmp: Path, port: int, cap: str, bound: str = "0.01"):
+        from decimal import Decimal
+        from routing_experiment.compaction_matrix import GatewayLauncher
+        return GatewayLauncher(tmp / "raw", PI_BIN, ModelRef("openrouter", "mock-a"), "morph/fp8", Decimal(cap),
+                               "mock-openrouter-key", bound=Decimal(bound),
+                               openrouter_base_url=f"http://127.0.0.1:{port}/v1")
+
+    def test_strategies_run_through_gateway_with_tagged_summaries_and_billed_costs(self) -> None:
+        from decimal import Decimal
+        from routing_experiment.compaction_matrix import load_cases, run_case_strategy
+        from routing_experiment.mock_llm_server import MOCK_COST_PER_REQUEST, serve
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            port = _free_port()
+            log = tmp / "mock.log"
+            server = serve(port, log)
+            case = load_cases(DEFAULT_CASES_DIR, 1)[0]
+            launcher = self._launcher(tmp, port, "1.00")
+            try:
+                rows = {}
+                for name in ("pi-default", "ledger-code", "extractive"):
+                    before = log.read_text().count("\n") if log.exists() else 0
+                    rows[name] = run_case_strategy(case, STRATEGIES[name], ModelRef("openrouter", "mock-a"),
+                                                   [ModelRef("openrouter", "mock-a")], PI_BIN, 120, 2, None,
+                                                   launcher=launcher)
+                    calls = [json.loads(l) for l in log.read_text().splitlines()[before:]]
+                    billed = rows[name]["billed"]
+                    self.assertEqual({c["provider"] for c in calls}, {"morph/fp8"}, name)  # every call pinned
+                    self.assertEqual(Decimal(billed["total_usd"]), Decimal(str(MOCK_COST_PER_REQUEST)) * len(calls))
+                    self.assertEqual(billed["failed_requests"], 0, name)
+                    summaries = sum(c["kind"] == "summary" for c in calls)
+                    # Summary calls (Pi's own or the strategy's) reached the gateway tagged as compactions.
+                    self.assertEqual(billed["compaction_calls"], summaries, name)
+                    self.assertGreater(Decimal(billed["reader_usd"]), 0)
+                    for cycle in rows[name]["cycles"]:
+                        self.assertTrue(all(r["failed_batches"] == 0 for r in cycle["reads"]), name)
+                        self.assertIsNone(cycle["compaction_cost_usd"])  # Pi's zero-price estimate is not reported
+                self.assertGreaterEqual(rows["ledger-code"]["billed"]["compaction_calls"], 2)
+                self.assertEqual(rows["extractive"]["billed"]["compaction_calls"], 0)
+                self.assertEqual(Decimal(rows["extractive"]["billed"]["compactor_compaction_usd"]), 0)
+                self.assertIsNotNone(rows["ledger-code"]["extension_sha256"])
+            finally:
+                server.shutdown()
+                server.server_close()
+
+    def test_total_cap_stops_the_matrix_and_is_never_exceeded(self) -> None:
+        from decimal import Decimal
+        from routing_experiment.compaction_matrix import BudgetExhausted, load_cases, run_case_strategy
+        from routing_experiment.mock_llm_server import serve
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            port = _free_port()
+            server = serve(port, tmp / "mock.log")
+            case = load_cases(DEFAULT_CASES_DIR, 1)[0]
+            # $0.0001 per mock request, bound $0.0001: the cap funds only a handful of requests.
+            launcher = self._launcher(tmp, port, "0.0008", bound="0.0001")
+            try:
+                for _ in range(3):
+                    try:
+                        run_case_strategy(case, STRATEGIES["pi-default"], ModelRef("openrouter", "mock-a"),
+                                          [ModelRef("openrouter", "mock-a")], PI_BIN, 60, 2, None, launcher=launcher)
+                    except BudgetExhausted:
+                        break
+                    except Exception:
+                        pass  # a process refused mid-run by the cap
+                self.assertTrue(launcher.exhausted)
+                self.assertLessEqual(launcher.spent(), Decimal("0.0008"))
+            finally:
+                server.shutdown()
+                server.server_close()
+
+
 if __name__ == "__main__":
     unittest.main()

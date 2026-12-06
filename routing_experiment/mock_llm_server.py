@@ -31,6 +31,9 @@ def _text(content: Any) -> str:
     return ""
 
 
+MOCK_COST_PER_REQUEST = 0.0001  # inline cost, as OpenRouter reports it (lets a gateway account for spend)
+
+
 def classify(messages: list[dict[str, Any]]) -> str:
     joined = "\n".join(_text(m.get("content")) for m in messages)
     last = _text(messages[-1].get("content")) if messages else ""
@@ -82,10 +85,12 @@ class Handler(BaseHTTPRequestHandler):
             "completion_tokens": max(1, len(text) // 4),
             "total_tokens": prompt_tokens + max(1, len(text) // 4),
             "prompt_tokens_details": {"cached_tokens": 0},
+            "cost": MOCK_COST_PER_REQUEST,
         }
         with self.lock, self.log_path.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps({
                 "t": time.time(), "model": request.get("model"), "kind": kind,
+                "provider": ((request.get("provider") or {}).get("only") or [None])[0],
                 "prompt_chars": prompt_chars, "n_messages": len(messages),
                 "last_user": _text(messages[-1].get("content"))[:300] if messages else "",
             }) + "\n")

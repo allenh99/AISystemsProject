@@ -11,7 +11,7 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { compact } from "@earendil-works/pi-coding-agent";
-import { resolveCompactorModel } from "./_common.ts";
+import { resolveCompactorModel, routingHeaders } from "./_common.ts";
 
 export default function (pi: ExtensionAPI) {
 	pi.on("session_before_compact", async (event, ctx) => {
@@ -23,7 +23,7 @@ export default function (pi: ExtensionAPI) {
 				event.preparation,
 				model,
 				auth.apiKey,
-				auth.headers,
+				{ ...(auth.headers ?? {}), ...(routingHeaders() ?? {}) }, // gateway runs need the bridge's headers
 				event.customInstructions,
 				event.signal,
 				undefined, // thinking level: provider default

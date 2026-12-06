@@ -32,6 +32,22 @@ class BatchTest(unittest.TestCase):
             batch.main(argv)
         return [json.loads(line) for line in out.getvalue().splitlines()]
 
+    def test_arm_strategy_option(self):
+        self.assertEqual(batch.parse_arm("m=fixed:morph/fp8"), ("m", "fixed", "morph/fp8", "pi-default"))
+        self.assertEqual(batch.parse_arm("l=fixed:morph/fp8,strategy=ledger-code"),
+                         ("l", "fixed", "morph/fp8", "ledger-code"))
+        for bad in ("l=fixed:morph/fp8,strategy=nope", "l=fixed:morph/fp8,mode=x", "l=other:x"):
+            with self.assertRaises(Exception):
+                batch.parse_arm(bad)
+        args = batch.main.__globals__["argparse"].Namespace(
+            model="m", per_run_cap_usd=0.2, env_file="e", context_window=16384, reserve_tokens=4500,
+            max_requests=1000, timeout=3600, swebench_python="py", summary_max_words=1500, keep_recent_tokens=0, max_output_tokens=16384)
+        cmd = batch.command(args, "r1/pytest-dev__pytest-5840", ("l", "fixed", "morph/fp8", "truncate-task"), Path("o"))
+        self.assertEqual(cmd[cmd.index("--compaction-strategy") + 1], "truncate-task")
+        self.assertEqual(cmd[cmd.index("--keep-recent-tokens") + 1], "0")
+        self.assertEqual(cmd[cmd.index("--max-output-tokens") + 1], "16384")
+        self.assertEqual(cmd[cmd.index("--gateway-provider") + 1], "morph/fp8")
+
     def test_arm_order_rotates_per_instance(self):
         arms = [("a", "fixed", "x"), ("b", "router", "y")]
         self.assertEqual([(i, a[0]) for i, a in batch.jobs(["i1", "i2"], arms)],
@@ -89,6 +105,22 @@ class BatchTest(unittest.TestCase):
             self.assertTrue((root / "pytest-dev__pytest-5840" / "a.interrupted-1").is_dir())
             self.assertTrue((root / "pytest-dev__pytest-5840" / "a" / "summary.json").exists())
 
+
+class RunSpendTest(unittest.TestCase):
+    def test_null_total_falls_back_to_journal(self):
+        import tempfile
+        from decimal import Decimal
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "journals").mkdir()
+            (folder / "journals" / "gateway.jsonl").write_text(
+                json.dumps({"event": "request_started", "request_id": "a"}) + "\n"
+                + json.dumps({"event": "request_finished", "request_id": "a", "inline_cost_usd": "0.03"}) + "\n")
+            (folder / "summary.json").write_text(json.dumps({"billing": {"total_cost_usd": None}}))
+            self.assertEqual(batch.run_spend(folder), Decimal("0.03"))
+            (folder / "summary.json").write_text(json.dumps({"billing": {"total_cost_usd": "0.05"}}))
+            self.assertEqual(batch.run_spend(folder), Decimal("0.05"))
 
 if __name__ == "__main__":
     unittest.main()

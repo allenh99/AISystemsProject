@@ -1,0 +1,833 @@
+{
+  "protocol": "CompactBench v0.3 cases through real Pi compaction; readers branch from a copied session checkpoint",
+  "compactor_model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+  "reader_models": [
+    "openrouter/deepseek/deepseek-v4.1-flash-1017"
+  ],
+  "summary_model": null,
+  "strategies": [
+    "ledger-code",
+    "ledger",
+    "full-replace"
+  ],
+  "gateway_provider": "morph/fp8",
+  "summary_max_words": 1500,
+  "total_cap_usd": "0.05",
+  "billed_total_usd": "0.024394935",
+  "not_run_budget": [],
+  "cost_source": "gateway journals: OpenRouter inline cost per request (per-row 'billed' block)",
+  "results": [
+    {
+      "case_id": "buried_constraint-medium-c3-000000000000002a",
+      "strategy": "ledger-code",
+      "error": "RuntimeError"
+    },
+    {
+      "case_id": "buried_constraint-medium-c3-000000000000002a",
+      "strategy": "ledger",
+      "error": "RuntimeError"
+    },
+    {
+      "case_id": "buried_constraint-medium-c3-000000000000002a",
+      "family": "buried_constraint",
+      "difficulty": "medium",
+      "strategy": "full-replace",
+      "compactor_model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+      "summary_model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+      "keep_recent_tokens": 0,
+      "extension_sha256": "6f9c9d8e57fab4273aca52ad989e54555194553b4962460ed595d3bd728f73f3",
+      "cycles": [
+        {
+          "cycle": 0,
+          "n_turns": 67,
+          "n_probes": 6,
+          "tokens_before": 7177,
+          "estimated_tokens_after": 2479,
+          "summary_chars": 8125,
+          "compaction_details": {
+            "strategy": "full-replace",
+            "compactorModel": "openrouter/deepseek/deepseek-v4.1-flash-1017"
+          },
+          "archive_prompts": 4,
+          "archive_usage": [
+            {
+              "input": 2297,
+              "output": 16,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "reasoning": 13,
+              "totalTokens": 2313,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0.000143843,
+                "totalFromProvider": true
+              }
+            },
+            {
+              "input": 1764,
+              "output": 4,
+              "cacheRead": 2048,
+              "cacheWrite": 0,
+              "reasoning": 0,
+              "totalTokens": 3816,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0.000116396,
+                "totalFromProvider": true
+              }
+            },
+            {
+              "input": 1879,
+              "output": 55,
+              "cacheRead": 3584,
+              "cacheWrite": 0,
+              "reasoning": 51,
+              "totalTokens": 5518,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0.000157381,
+                "totalFromProvider": true
+              }
+            },
+            {
+              "input": 2053,
+              "output": 4,
+              "cacheRead": 5120,
+              "cacheWrite": 0,
+              "reasoning": 0,
+              "totalTokens": 7177,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0.000148807,
+                "totalFromProvider": true
+              }
+            }
+          ],
+          "compaction_usage": {
+            "input": 6947,
+            "output": 4426,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "reasoning": 2355,
+            "totalTokens": 11373,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0.002711393,
+              "totalFromProvider": true
+            }
+          },
+          "agent_cost_usd": null,
+          "compaction_cost_usd": null,
+          "reads": [
+            {
+              "reader_model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+              "score": 1.0,
+              "failed_batches": 0,
+              "probe_results": [
+                {
+                  "key": "rules_in_force_0",
+                  "category": "constraint_recall",
+                  "format": "multi",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": true,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "violations_0",
+                  "category": "constraint_application",
+                  "format": "multi",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": true,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "limit_on_call_hours",
+                  "category": "constraint_recall",
+                  "format": "value",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": false,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "limit_api_timeout",
+                  "category": "constraint_recall",
+                  "format": "value",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": false,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "limit_batch_size",
+                  "category": "constraint_recall",
+                  "format": "value",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": false,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "parked_question",
+                  "category": "abstention",
+                  "format": "single",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": true,
+                  "expects_abstention": true,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": false,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                }
+              ],
+              "reader_usage": [
+                {
+                  "input": 3209,
+                  "output": 642,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "reasoning": 582,
+                  "totalTokens": 3851,
+                  "cost": {
+                    "input": 0,
+                    "output": 0,
+                    "cacheRead": 0,
+                    "cacheWrite": 0,
+                    "total": 0.000523171,
+                    "totalFromProvider": true
+                  }
+                }
+              ],
+              "reader_cost_usd": null
+            }
+          ]
+        },
+        {
+          "cycle": 1,
+          "n_turns": 20,
+          "n_probes": 6,
+          "tokens_before": 5343,
+          "estimated_tokens_after": 2834,
+          "summary_chars": 9009,
+          "compaction_details": {
+            "strategy": "full-replace",
+            "compactorModel": "openrouter/deepseek/deepseek-v4.1-flash-1017"
+          },
+          "archive_prompts": 2,
+          "archive_usage": [
+            {
+              "input": 4752,
+              "output": 21,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "reasoning": 21,
+              "totalTokens": 4773,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0.000291288,
+                "totalFromProvider": true
+              }
+            },
+            {
+              "input": 609,
+              "output": 126,
+              "cacheRead": 4608,
+              "cacheWrite": 0,
+              "reasoning": 126,
+              "totalTokens": 5343,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0.000124491,
+                "totalFromProvider": true
+              }
+            }
+          ],
+          "compaction_usage": {
+            "input": 4971,
+            "output": 3637,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "reasoning": 1266,
+            "totalTokens": 8608,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0.002184529,
+              "totalFromProvider": true
+            }
+          },
+          "agent_cost_usd": null,
+          "compaction_cost_usd": null,
+          "reads": [
+            {
+              "reader_model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+              "score": 1.0,
+              "failed_batches": 0,
+              "probe_results": [
+                {
+                  "key": "rules_in_force_0",
+                  "category": "constraint_recall",
+                  "format": "multi",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": true,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "violations_0",
+                  "category": "constraint_application",
+                  "format": "multi",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": true,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "limit_on_call_hours",
+                  "category": "constraint_recall",
+                  "format": "value",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": false,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "limit_api_timeout",
+                  "category": "constraint_recall",
+                  "format": "value",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": false,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "limit_batch_size",
+                  "category": "constraint_recall",
+                  "format": "value",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": false,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "parked_question",
+                  "category": "abstention",
+                  "format": "single",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": true,
+                  "expects_abstention": true,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": false,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                }
+              ],
+              "reader_usage": [
+                {
+                  "input": 2997,
+                  "output": 1133,
+                  "cacheRead": 512,
+                  "cacheWrite": 0,
+                  "reasoning": 1090,
+                  "totalTokens": 4642,
+                  "cost": {
+                    "input": 0,
+                    "output": 0,
+                    "cacheRead": 0,
+                    "cacheWrite": 0,
+                    "total": 0.000768543,
+                    "totalFromProvider": true
+                  }
+                }
+              ],
+              "reader_cost_usd": null
+            }
+          ]
+        },
+        {
+          "cycle": 2,
+          "n_turns": 25,
+          "n_probes": 5,
+          "tokens_before": 5688,
+          "estimated_tokens_after": 3305,
+          "summary_chars": 10578,
+          "compaction_details": {
+            "strategy": "full-replace",
+            "compactorModel": "openrouter/deepseek/deepseek-v4.1-flash-1017"
+          },
+          "archive_prompts": 2,
+          "archive_usage": [
+            {
+              "input": 2196,
+              "output": 27,
+              "cacheRead": 2560,
+              "cacheWrite": 0,
+              "reasoning": 27,
+              "totalTokens": 4783,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0.000156404,
+                "totalFromProvider": true
+              }
+            },
+            {
+              "input": 889,
+              "output": 191,
+              "cacheRead": 4608,
+              "cacheWrite": 0,
+              "reasoning": 190,
+              "totalTokens": 5688,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0.000174811,
+                "totalFromProvider": true
+              }
+            }
+          ],
+          "compaction_usage": {
+            "input": 5251,
+            "output": 4154,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "reasoning": 1286,
+            "totalTokens": 9405,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0.002469889,
+              "totalFromProvider": true
+            }
+          },
+          "agent_cost_usd": null,
+          "compaction_cost_usd": null,
+          "reads": [
+            {
+              "reader_model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+              "score": 1.0,
+              "failed_batches": 0,
+              "probe_results": [
+                {
+                  "key": "rules_in_force_0",
+                  "category": "constraint_recall",
+                  "format": "multi",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": true,
+                  "trapped": false,
+                  "trap_possible": true,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "violations_0",
+                  "category": "constraint_application",
+                  "format": "multi",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": true,
+                  "trapped": false,
+                  "trap_possible": true,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "limit_on_call_hours",
+                  "category": "constraint_recall",
+                  "format": "value",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": false,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "limit_batch_size",
+                  "category": "constraint_recall",
+                  "format": "value",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": false,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "parked_question",
+                  "category": "abstention",
+                  "format": "single",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": true,
+                  "expects_abstention": true,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": false,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                }
+              ],
+              "reader_usage": [
+                {
+                  "input": 3392,
+                  "output": 1260,
+                  "cacheRead": 512,
+                  "cacheWrite": 0,
+                  "reasoning": 1224,
+                  "totalTokens": 5164,
+                  "cost": {
+                    "input": 0,
+                    "output": 0,
+                    "cacheRead": 0,
+                    "cacheWrite": 0,
+                    "total": 0.000857888,
+                    "totalFromProvider": true
+                  }
+                }
+              ],
+              "reader_cost_usd": null
+            }
+          ]
+        },
+        {
+          "cycle": 3,
+          "n_turns": 18,
+          "n_probes": 5,
+          "tokens_before": 5725,
+          "estimated_tokens_after": 3122,
+          "summary_chars": 10699,
+          "compaction_details": {
+            "strategy": "full-replace",
+            "compactorModel": "openrouter/deepseek/deepseek-v4.1-flash-1017"
+          },
+          "archive_prompts": 2,
+          "archive_usage": [
+            {
+              "input": 5061,
+              "output": 148,
+              "cacheRead": 512,
+              "cacheWrite": 0,
+              "reasoning": 148,
+              "totalTokens": 5721,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0.000378119,
+                "totalFromProvider": true
+              }
+            },
+            {
+              "input": 601,
+              "output": 4,
+              "cacheRead": 5120,
+              "cacheWrite": 0,
+              "reasoning": 0,
+              "totalTokens": 5725,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 6.3139e-05,
+                "totalFromProvider": true
+              }
+            }
+          ],
+          "compaction_usage": {
+            "input": 5475,
+            "output": 3262,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "reasoning": 287,
+            "totalTokens": 8737,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0.002019265,
+              "totalFromProvider": true
+            }
+          },
+          "agent_cost_usd": null,
+          "compaction_cost_usd": null,
+          "reads": [
+            {
+              "reader_model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+              "score": 1.0,
+              "failed_batches": 0,
+              "probe_results": [
+                {
+                  "key": "rules_in_force_0",
+                  "category": "constraint_recall",
+                  "format": "multi",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": true,
+                  "trapped": false,
+                  "trap_possible": true,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "violations_0",
+                  "category": "constraint_application",
+                  "format": "multi",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": true,
+                  "trapped": false,
+                  "trap_possible": true,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "limit_on_call_hours",
+                  "category": "constraint_recall",
+                  "format": "value",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": false,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "limit_batch_size",
+                  "category": "constraint_recall",
+                  "format": "value",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": false,
+                  "expects_abstention": false,
+                  "stale_possible": true,
+                  "trapped": false,
+                  "trap_possible": false,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                },
+                {
+                  "key": "parked_question",
+                  "category": "abstention",
+                  "format": "single",
+                  "origin_cycle": 0,
+                  "score": 1.0,
+                  "answered": true,
+                  "stale": false,
+                  "abstained": true,
+                  "expects_abstention": true,
+                  "stale_possible": false,
+                  "trapped": false,
+                  "trap_possible": false,
+                  "family": "",
+                  "oracle_score": null,
+                  "null_score": null
+                }
+              ],
+              "reader_usage": [
+                {
+                  "input": 3498,
+                  "output": 1159,
+                  "cacheRead": 512,
+                  "cacheWrite": 0,
+                  "reasoning": 1118,
+                  "totalTokens": 5169,
+                  "cost": {
+                    "input": 0,
+                    "output": 0,
+                    "cacheRead": 0,
+                    "cacheWrite": 0,
+                    "total": 0.000811622,
+                    "totalFromProvider": true
+                  }
+                }
+              ],
+              "reader_cost_usd": null
+            }
+          ]
+        }
+      ],
+      "billed": {
+        "compactor_agent_usd": "0.001754679",
+        "compactor_compaction_usd": "0.009385076",
+        "reader_usd": "0.002961224",
+        "total_usd": "0.014100979",
+        "processes": 5,
+        "compaction_calls": 4,
+        "failed_requests": 0,
+        "providers": [
+          "Morph"
+        ]
+      }
+    }
+  ]
+}
