@@ -11,8 +11,7 @@ compaction instrumentation, baseline policies, and a small coding-task harness.
 forecasts still need calibration and the repeated coding-task comparison has
 not yet been automated.**
 
-See the [experiment plan](../compaction-aware-routing-experiment-plan.md) for
-the study protocol and the [routing README](../routing_experiment/README.md)
+See the [report](report/report.tex) for the study and its results, and the [routing README](../routing_experiment/README.md)
 for commands, configuration, and operational limits.
 
 ## Architecture

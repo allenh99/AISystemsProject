@@ -216,8 +216,8 @@ Pi's four tools execute inside the official SWE-bench Docker image for each
 instance, so the host is never touched. The final working-tree diff is graded with
 the official harness. If the agent leaves its fix in \texttt{git stash}, the
 stash is exported and graded separately as a diagnostic only. This never
-happened in the reported batches. The batch harness runs the arms of an instance
-concurrently, so they see the same provider conditions, and it rotates arm order
+happened in the reported batches. The batch harness runs every configuration of an instance
+concurrently, so they see the same provider conditions, and it rotates their order
 across instances. A hard total spend cap reserves each in-flight run's own cap, so
 the total cannot exceed the limit, even across restarts. Interrupted runs are set
 aside and rerun, and their spend is still counted. Runs that hit a request limit,
@@ -228,7 +228,7 @@ that stops new runs after any \texttt{agent\_error}.
 \paragraph{Summary-length instruction.}
 Uncapped summaries sometimes grew until they hit the 8{,}192-token output limit,
 which ends the run. From the second 32k batch on, the gateway appends
-``Keep the entire summary under 1500 words'' to compaction requests in every arm,
+``Keep the entire summary under 1500 words'' to compaction requests in every configuration,
 in the same form Pi uses for its own custom compaction instructions.
 
 \paragraph{Scale.}
@@ -330,8 +330,8 @@ Agent & Pi 1.6.0, thinking off; tools \texttt{bash}, \texttt{read}, \texttt{edit
 Windows & 32{,}768 and 16{,}384 tokens; 4{,}500-token reserve; \texttt{keepRecentTokens} 0; \texttt{maxTokens} 8{,}192 \\
 Per-run limits & \$0.40 (32k) or \$0.20--\$0.30 (16k); 1{,}000 requests; 3{,}600 s \\
 Instances & 15 SWE-bench Verified tasks (2 pytest, 8 django, 5 sympy) \\
-Arms & fixed \morph{}; fixed \dinfra{} flex; compaction-aware router \\
-Batches & 32k: \texttt{paired-01} (15 instances) and \texttt{paired-02} (20 instance-repeats), 35 pairs. 16k: \texttt{16k-02} (router and \morph{}, then \dinfra{} the same day) and \texttt{16k-03} (all three arms concurrent), 30 router runs \\
+Configurations & fixed \morph{}; fixed \dinfra{} flex; compaction-aware router \\
+Batches & 32k: \texttt{paired-01} (15 instances) and \texttt{paired-02} (20 instance-repeats), 35 pairs. 16k: \texttt{16k-02} (router and \morph{}, then \dinfra{} the same day) and \texttt{16k-03} (all three configurations concurrent), 30 router runs \\
 Grading & official SWE-bench harness on the final diff \\
 \bottomrule
 \end{tabularx}
@@ -353,7 +353,7 @@ The same instance under identical routing varies by about $\pm30\%$ in total cos
 and time, because the agent's trajectory varies. In \texttt{paired-01} the router
 looked 32\% cheaper than \morph{}. In \texttt{paired-02} it looked 3\% more
 expensive, although every one of its agent requests went to \morph{}, exactly as
-in the \morph{} arm. Effects under about 10\% cannot be resolved this way with
+in the fixed-\morph{} configuration. Effects under about 10\% cannot be resolved this way with
 tens of pairs.
 
 \paragraph{Within-run counterfactual (primary estimator).}
@@ -363,7 +363,7 @@ sent to \dinfra{}, we compare it with the same call on \morph{}. The cost comes 
 \morph{}'s prices, since summary calls are cold on both providers. The time comes
 from \morph{}'s measured speed in the same batch. Failed \dinfra{} attempts count as
 added time. The all-\dinfra{} endpoint of the static line is built the same way
-from \dinfra{}'s same-day speeds, measured in the fixed arm.
+from \dinfra{}'s same-day speeds, measured in the fixed-\dinfra{} configuration.
 
 \paragraph{Robustness.}
 \dinfra{} flex's speed changed sharply between days (Table~\ref{tab:providers}). To
@@ -448,7 +448,7 @@ separately, not from reacting to latency spikes.
 \small
 \begin{tabular}{lccccc}
 \toprule
-Arm & Resolved & Cost & Model time & Compactions & Compaction share of cost \\
+Configuration & Resolved & Cost & Model time & Compactions & Compaction share of cost \\
 \midrule
 Fixed \morph{}   & 23/35 & \$1.66 & 210 min & 145 & 22\% \\
 Fixed \dinfra{}  & 20/35 & \$0.88 & 567 min & 130 & 26\% \\
@@ -599,14 +599,14 @@ approximated here by its share of cost.}
 
 \subsection{Correctness}
 
-All arms serve the same fp8 model, and the router's agent requests stayed on
+All configurations serve the same fp8 model, and the router's agent requests stayed on
 \morph{}, so routing should not change correctness. It did not detectably do so.
 At 32k, \morph{} resolved 23/35, \dinfra{} 20/35 and the router 20/35. At 16k,
 pooled, \morph{} resolved 11/30, \dinfra{} 13/30 and the router 8/30 (Fisher exact
-$p = 0.58$ against \morph{}, $p = 0.28$ against \dinfra{}). The fixed-\dinfra{} arm,
+$p = 0.58$ against \morph{}, $p = 0.28$ against \dinfra{}). The fixed-\dinfra{} configuration,
 all of whose summaries came from \dinfra{}, resolved the most, which argues against
 \dinfra{}'s summaries hurting the router. The 16k window itself lowers correctness
-for every arm (about 6/15 against about 9/15 at 32k), because summaries and agent
+for every configuration (about 6/15 against about 9/15 at 32k), because summaries and agent
 turns run out of room in the context window. We therefore use 16k as a probe of a
 compaction-heavy workload, not as a recommended setting.
 
@@ -778,7 +778,7 @@ latency statistics, which differed from our measurements by up to 2.6$\times$.
 The counterfactual models the other provider's time from measured average speeds
 rather than duplicated requests, and has no prefill term for large uncached
 prompts. Model time excludes tool time. The summary-length instruction changes
-Pi's default compaction prompt, although it was applied equally to every arm. We
+Pi's default compaction prompt, although it was applied equally to every configuration. We
 did not sweep $\lambda$ live, and prices are a December 2026 snapshot. The
 strategy ablation used one case per CompactBench family, one reader model, and
 10 SWE-bench instances; its router advantages are modelled, not measured live.
