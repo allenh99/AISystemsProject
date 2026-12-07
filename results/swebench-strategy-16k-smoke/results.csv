@@ -1,0 +1,4 @@
+arm,instance,repeat,agent_switches,agent_wall_s,compactions,compactions_failed,compactions_routed_away,cost_usd,error,f2p_passed,p2p_failed,patch_bytes,requests,resolved,stashed_resolved,strategy
+pidefault,pytest-dev__pytest-5787,r1,0,245.5,8,0,0,0.028705090,,2,0,8039,53,True,,pi-default
+truncate,pytest-dev__pytest-5787,r1,0,1162.1,177,0,0,0.190305163,cost_limit_reached,2,0,7920,710,True,,truncate-task
+ledger,pytest-dev__pytest-5787,r1,0,124.3,3,1,0,0.016125748,agent_output_truncated,,,0,17,,,ledger-code

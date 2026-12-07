@@ -1,0 +1,33 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "from_provider": "deepinfra/fp8/flex",
+  "to_provider": "pearl-research/fp8",
+  "margin_usd": "0.00008",
+  "tokens_per_byte": "0.25",
+  "turns": [
+    {
+      "input_delta_tokens": 0,
+      "output_tokens": 70,
+      "stay_cached_fraction": "0.646",
+      "stay_cache_write_fraction": "0",
+      "switch_cached_fraction": "0",
+      "switch_cache_write_fraction": "0"
+    }
+  ],
+  "prices": {
+    "deepinfra/fp8/flex": {
+      "uncached_input": "0.0000000784",
+      "cached_read": "0.000000002352",
+      "cache_write": "0.0000000784",
+      "output": "0.0000002352",
+      "request": "0"
+    },
+    "pearl-research/fp8": {
+      "uncached_input": "0.00000005",
+      "cached_read": "0.000000003",
+      "cache_write": "0.00000005",
+      "output": "0.0000003",
+      "request": "0"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Compaction routing experiments
 
-This package implements **request replay**, endpoint feasibility checks, a **streaming local gateway**, compaction-event integration, routing baselines, and a separate Pi compaction pilot for the [experiment plan](../compaction-aware-routing-experiment-plan.md). The replay runner itself does not drive Pi or create compaction: a `post_compaction` step is a supplied prompt snapshot with a phase label. Its tiny example is only a shape check. The adaptive policy is a clearly labeled placeholder that stays on its current provider. Coding-task grading remains future work.
+This package implements **request replay**, endpoint feasibility checks, a **streaming local gateway**, compaction-event integration, routing baselines, a Pi coding-task harness, a forecast-based compaction-aware policy, and a separate Pi compaction pilot for this study (see the [report](../docs/report/report.tex)). The replay runner itself does not drive Pi or create compaction: a `post_compaction` step is a supplied prompt snapshot with a phase label. Its tiny example is only a shape check. The original no-switch adaptive placeholder remains available.
 
 `Candidate(label, model_id, provider_slug)` supports either two different models or the same model pinned to two provider endpoints. Keep the model identical when the causal question is provider switching; changing models also changes capability and task quality. The replay `Transport` and the HTTP gateway share `OpenRouterClient` billing/discovery facilities; the gateway does not replay snapshots.
 
@@ -28,9 +28,9 @@ To execute, set `OPENROUTER_API_KEY` in your environment and add `--execute`. Se
 
 Every repeat adds a unique marker at the start of the first message, stable across its requests and shared by paired A/B runs. This reduces cache contamination between repeats. The exported JSON omits prompt and response text. `task_success` remains null until a task-specific scorer is provided. The cost total includes every replay step, including any step labeled `compaction` that you explicitly supply.
 
-## Next integration step
+## Replay integration context
 
-Build a Pi adapter that captures actual pre/post compaction requests and the summary-generation call. Feed those request snapshots through this runner for controlled replay, then connect an agent harness and task checker to measure live task success. Use longer stable prefixes than the tiny example and verify both endpoints expose cache-read and billed-cost metadata before drawing a conclusion.
+The replay runner uses supplied prompt snapshots. The live coding-task harness below measures task success and automatic Pi compaction separately. Use longer stable prefixes than the tiny example and verify both endpoints expose cache-read and billed-cost metadata before drawing a conclusion.
 
 ## Small CompactBench pilot through Pi
 
@@ -163,8 +163,10 @@ does not send model requests; requests from Pi through it are billable.
 The gateway assigns `session_id=run_id` and replaces incoming provider routing
 with `order`, `only`, and `allow_fallbacks=false` for fixed runs. It preserves
 the request's messages, tool schemas, sampling options, and cache markers.
-Only the configured model is accepted. Overlapping generations are rejected
-with HTTP 409 because this gateway represents one sequential agent run.
+Only the configured model is accepted. A new request waits up to one second
+for the previous completed stream to finish journaling; genuinely overlapping
+generations are rejected with HTTP 409 because this gateway represents one
+sequential agent run.
 Non-streaming JSON and streaming SSE bytes are relayed without rewriting
 responses. The gateway never retries generation POSTs. Pi or another client
 may still retry; each received attempt gets a separate journal entry.
@@ -246,22 +248,25 @@ billing work; hard termination can leave pending records for reconciliation.
 
 With the Pi extension below, the gateway labels compaction calls and the first
 request after successful compaction. It does not fork checkpoints, grade
-coding tasks, or enforce a task wall-time limit. The adaptive algorithm itself
-remains unimplemented.
+coding tasks, or enforce a task wall-time limit. The separate coding-task
+harness below handles task grading and full-task timing.
 
 ## Compaction integration and routing policies
 
 Policy implementations live in `policy.py`; `GatewayServer.route_request()`
 calls `policy.choose(RequestInfo, RoutingState)` and applies its decision.
 `compaction.py` owns event ordering and boundary tracking. The existing
-forecast/cost helper functions remain available but are not wired to the
-placeholder. No new Python dependencies are required.
+forecast/cost helper functions are used by the adaptive policy; the placeholder
+remains available unchanged. No new Python dependencies are required.
 
 | CLI selection | Implementation | Behavior |
 | --- | --- | --- |
 | `--provider EXACT_A` or `--policy fixed --provider EXACT_A` | `FixedPolicy` | Always pin A; use B for the other fixed baseline |
 | `--native-sticky` or `--policy native-sticky` | `NativeStickyPolicy` | Omit manual routing; keep one stable OpenRouter session ID |
+| `--policy native-sticky --allowed-providers A,B` | `NativeStickyPolicy(("A","B"))` | Let OpenRouter route and stick, but only between A and B (`provider.only`, no `order`) |
 | `--policy request-price --pricing-manifest FILE` | `RequestPricePolicy` | Choose the lowest forecast cost on every request, including summary requests |
+| `--policy recent-latency --allowed-providers A,B [--latency-window 5] [--latency-prior A=SECONDS]` | `RecentLatencyPolicy` | Choose the lowest median TTFT over each endpoint's recent completed requests |
+| `--policy compaction-aware --initial-provider EXACT_A --adaptive-config FILE` | `CompactionAwarePolicy` | Compare frozen remaining-cost forecasts at the first agent request after compaction |
 | `--policy compaction-aware-placeholder --initial-provider EXACT_A` | `CompactionAwarePlaceholder` | Stay on A, including after successful compaction |
 
 The price baseline reads the selected endpoint list from the feasibility
@@ -284,6 +289,27 @@ cached reads/writes and future switching penalties by design. Ties are broken
 by endpoint tag. It may always pick the same provider. Final cost still comes
 from generation billing, not this estimate.
 
+**Sticky restricted to A and B.** Plain `native-sticky` lets OpenRouter pick
+any endpoint for the model, which can include a third provider and makes the
+comparison with a two-provider policy unfair. `--allowed-providers A,B` sends
+`provider: {"only": [A, B]}` with the run's `session_id`. OpenRouter's docs say
+sticky routing is disabled by `provider.order`; they do not say whether `only`
+affects it, so the gateway deliberately omits `order`. **Whether sticky routing
+stays active under `only` is unverified until a live run shows a stable
+`actual_provider` with cache reads.** OpenRouter, not the gateway, picks the
+first endpoint, so `requested_provider` is empty; use billing's actual provider.
+
+**Recent-latency baseline.** TTFT is `first_delta_s - dispatch_s` from
+completed requests only (errors, timeouts, and truncated streams add no
+sample). Endpoints without a sample are tried first, in `--allowed-providers`
+order, so a fresh run explores A, then B. `--latency-prior TAG=SECONDS` adds a
+frozen starting sample (for example from a calibration pilot) and skips that
+exploration. Ties go to the earlier tag. This is a naive baseline by design:
+TTFT also depends on prompt length and cache warmth, which it does not
+normalize, and it ignores price, so it may switch often. Observations come from
+the same run only; a fresh gateway starts empty. The journal records each
+decision's medians and sample counts.
+
 Example price baseline:
 
 ```sh
@@ -293,6 +319,134 @@ python3 -m routing_experiment.gateway \
   --expected-output-tokens 256 --require-compaction-events \
   --run-id task1-price-01 --journal results/task1-price-01.jsonl
 ```
+
+The compaction-aware policy reads a separate JSON file frozen before the task
+run. At the first post-compaction agent request, it measures the exact UTF-8
+byte size of the request's messages, tools, and response format. It multiplies
+that size by the pre-registered `tokens_per_byte` ratio and rounds up to
+estimate the first prompt's tokens. The provider's actual input-token count
+arrives only after routing, so the decision cannot use it. Pi's post-compaction
+token estimate is logged for comparison but does not replace the request-size
+estimate.
+
+Each `turns` entry forecasts a future call relative to that first prompt.
+`input_delta_tokens` is the pre-registered change in prompt size; output and
+stay/switch cache fractions are also frozen before the run. The first entry
+must have delta zero. Later deltas may be negative; if one would produce a
+negative prompt estimate, the policy stays on A and logs `forecast_out_of_range`.
+Cache-read and cache-write fractions for each route must
+sum to at most one; the remainder is uncached input. A switch forecast should
+reflect B's cold first call and any cache-write premium.
+
+`cache_write` is the full per-token charge for the write bucket, not an
+increment added to `uncached_input`. Convert an incremental write premium to
+a full write rate before placing it in this config. The `request` price is
+charged once per forecast turn.
+
+The [primary config for `config_limit`](task_cases/config_limit/adaptive.primary.json)
+is a runnable starting point. Its inputs are provisional until the coding-task
+calibration is complete.
+
+| Input | Source |
+| --- | --- |
+| Model, endpoint tags, input/output/cache-read prices | [Saved feasibility snapshot](../results/feasibility-05/manifest.json), captured 2026-11-29 UTC. The snapshot has no request fee or cache-write rate. The config assumes zero request fee and uses the uncached rate for writes as a placeholder because both forecast write fractions are zero. |
+| One remaining call, 70 output tokens, 64.6% stay cache reads | The local `calibration-01` A attempt recorded one post-compaction call with 1,536 cached tokens out of 2,378. A later Pi runtime error invalidated the attempt for calibration. |
+| Zero first-call switch cache reads and zero writes | Median across the three matched B switch calls and observed zero writes in both post-compaction arms. [Phase 1 summary](../results/phase1-01/summary.json) |
+| 0.25 tokens per byte | Starter heuristic of four bytes per token. Calibrate it from paired request byte counts and provider prompt tokens. |
+| $0.00008 minimum savings | The largest absolute deviation from the median Phase 1 post-compaction switch penalty was $0.000071911, rounded up to $0.00008. This is a provisional threshold based on observed spread. Use held-out forecast error once valid paired pilot data are available. |
+
+Start the gateway from the repository root with this config.
+
+```sh
+python3 -m routing_experiment.gateway \
+  --model deepseek/deepseek-v4.1-flash-1017 --policy compaction-aware \
+  --initial-provider deepinfra/fp8/flex \
+  --adaptive-config routing_experiment/task_cases/config_limit/adaptive.primary.json \
+  --run-id task1-adaptive-01 --journal results/task1-adaptive-01.jsonl
+```
+
+**Caveat on the primary config.** Its single-turn forecast cannot produce a
+switch at any prompt size: B's first call after a switch is cold, so one call
+never repays it. Checked offline from 1k to 65k estimated tokens, it always
+returns `savings_below_margin`. Under it, the policy behaves like fixed A.
+
+**Calibrated config for `config_limit_split`.**
+[`adaptive.calibrated.json`](task_cases/config_limit_split/adaptive.calibrated.json)
+is derived from `calibration-04` (10 valid fixed-provider attempts) by
+`derive_adaptive_config.py`, which reads only summaries:
+
+```sh
+python3 -m routing_experiment.derive_adaptive_config \
+  --calibration results/calibration-04 \
+  --feasibility-manifest results/feasibility-05/manifest.json \
+  --from-provider deepinfra/fp8/flex --to-provider pearl-research/fp8 \
+  --tokens-per-byte 0.269 --margin-usd 0.00008 \
+  --output routing_experiment/task_cases/config_limit_split/adaptive.calibrated.json
+```
+
+- **Turns:** 9, the median number of agent calls from the first post-compaction
+  request to the end. Prompt deltas and outputs are medians by position. Cached
+  shares are means, so B's occasional mid-run cache misses count as expected
+  cost. B's first call after a switch is forecast cold (0% cached).
+- **tokens_per_byte = 0.269:** measured, not assumed. The gateway now logs each
+  request's `prompt_bytes`, using the same measure as the policy. An offline
+  run against `mock_llm_server` gave 6,276 bytes for this task's first request,
+  which billing reports as 1,685–1,688 tokens in every live attempt. The
+  Exercism tasks give 0.271. Post-compaction requests are mostly text and may
+  differ; pair logged `prompt_bytes` with billed `prompt_tokens` to check.
+- **Backtest against billing:** with each attempt's actual first-call size, the
+  forecast of post-compaction agent cost has near-zero bias (mean error
+  −$0.000007 on A, +$0.000016 on B). Individual runs are off by ±$0.00013–0.00017
+  (about ±15%). The $0.00008 margin is below that run-level error.
+- **Decision on this task:** at real post-compaction sizes (about 3.6–6k
+  tokens), it stays on A. The forecast says switching costs about $0.00004–0.00005
+  more, because B's cheaper uncached input is offset by its higher cache-read and
+  output prices, its cache misses, and the cold first call. Billing agrees that
+  the two are near break-even: B's warm post-compaction calls cost about 5% less,
+  roughly what the cold call costs. Expect this policy to match fixed A on this
+  task. A switch needs a longer post-compaction horizon or a larger price gap.
+
+It rejects a model or initial-provider mismatch, missing or invalid forecasts,
+and nonfinite or negative prices or margin. The gateway requires the Pi bridge
+and pins summary calls to the current provider. It considers a switch only at
+the first successful compaction boundary, then keeps the selected provider for
+the rest of the run. The decision journal records the measured byte count,
+token estimate, projected stay/switch token buckets and costs, margin, and
+chosen route; the startup journal records the config SHA-256. Actual cost
+still comes from billing. If prompt sizing fails, it stays on A and records
+`prompt_size_unavailable`; missing required prices reject the config at startup.
+No latency term is included in this version.
+
+### Multi-boundary compaction-aware routing
+
+`compaction-aware-multi` re-evaluates the route at every first agent request
+after a successful compaction. It can switch in either direction, and an
+optional `max_switches` cap limits route churn. Each decision forecasts only
+the segment through the next compaction (or the end of the run), because the
+next post-compaction boundary starts a fresh comparison. Requests between
+boundaries, including compaction requests, remain on the current provider.
+
+Its `compaction_aware_multi/v1` JSON config names two ordered `providers`, an
+`initial_provider`, prices, `tokens_per_byte`, `margin_usd`, nullable
+`max_switches`, and a nonempty `boundaries` array. Each boundary contains an
+`attempts` count and `turns`; each turn records `kind`, relative input and
+output tokens, plus `cached_fraction` and `cache_write_fraction` objects keyed
+by both provider tags. Boundary entries beyond the calibrated list reuse its
+last forecast.
+
+Derive a config from fixed-provider calibration summaries with:
+
+```sh
+python3 -m routing_experiment.derive_multi_boundary_config \
+  --calibration results/calibration-04 \
+  --feasibility-manifest results/feasibility-05/manifest.json \
+  --providers deepinfra/fp8/flex pearl-research/fp8 \
+  --tokens-per-byte 0.269 --margin-usd 0.00008 \
+  --min-attempts 2 --output multi-boundary.json
+```
+
+Run it with `--policy compaction-aware-multi --initial-provider PROVIDER_A
+--multi-config multi-boundary.json`.
 
 To run the adaptive placeholder, start the gateway in one terminal:
 
@@ -338,7 +492,7 @@ The installed Pi version must support these hooks for both ordinary and
 summary calls. Unsupported/missing hooks cause requests to be rejected, not
 silently treated as valid experimental data.
 
-The adaptive placeholder always requires bridge registration before accepting
+Both compaction-aware policies require bridge registration before accepting
 requests. For baseline runs, add `--require-compaction-events` to enforce the
 same requirement. Legacy fixed/sticky commands still work without the bridge;
 once a bridge registers, its phase headers are mandatory for that run.
@@ -372,11 +526,9 @@ selection from no endpoint is not counted as a switch.
 
 The placeholder logs `policy=compaction_aware_placeholder` and
 `implemented=false`; at the boundary its reason is
-`adaptive_policy_not_implemented`. **Do not label these runs as results from
-the adaptive algorithm.** Replace `CompactionAwarePlaceholder.choose()` with
-the future boundary decision, retaining the interface and measurement fields.
-Tests use a separate test-only switching policy to verify the plumbing without
-implementing or claiming an adaptive strategy.
+`adaptive_policy_not_implemented`. **Do not label placeholder runs as results
+from the adaptive algorithm.** The implemented `CompactionAwarePolicy` has a
+separate CLI selection and never falls back to the placeholder.
 
 ## Offline verification
 
@@ -483,6 +635,143 @@ Known limits:
 - The offline end-to-end test uses a fake OpenRouter whose prefix cache is
   message-granular. It checks the harness and the expected pattern, not real
   provider behavior.
+
+## Pi coding-task harness and fixed-provider calibration
+
+`task_harness.py` copies a versioned task seed into a fresh work directory,
+starts an isolated Pi RPC session through the streaming gateway, runs the task's
+checker, and joins gateway calls to resolved OpenRouter charges. The first
+fixture, `task_cases/config_limit`, asks Pi to fix configuration precedence and
+preserve zero as a valid limit. Its test fails on the seed and passes after the
+fix. `PROJECT_CONTEXT.md` contains synthetic history long enough to exercise
+automatic compaction. That first fixture failed calibration (`calibration-01`):
+the agent read all of `PROJECT_CONTEXT.md` in one tool call, about 13k tokens.
+Pi compacted mid-turn but kept that in-progress read, so the post-compaction
+prompt was 16,351 of 16,384 tokens and the model stopped after one output token.
+`task_cases/config_limit_split` has the same code, tests, and fix, but splits
+about 7k tokens of history into five files of about 1.4k tokens each, listed in
+`PROJECT_CONTEXT.md`, and asks for one file per read call. No single read can
+fill the window, and compaction triggers between reads. Pass it with
+`--task routing_experiment/task_cases/config_limit_split/task.json`.
+Every attempt uses Pi's native `pi-default` compaction
+with `keepRecentTokens=0`, the same model and tools, and a fresh workspace.
+
+`calibration.py` runs that task once on each fixed provider by default. It
+requires a feasibility report with passing tool, provider, cache, and billing
+checks. It alternates provider order on additional repeats and records task
+success, actual model/provider, compactions, remaining calls after the first
+compaction, cache reads, output tokens, resolved cost, and wall time. The
+calibration command exercises only fixed-provider arms; the separate adaptive
+policy requires frozen forecasts from a valid pilot.
+
+`python3 -m routing_experiment.ab_summary results/calibration-04` summarizes a
+finished calibration run without making requests: per-arm cost, wall time,
+first-delta latency, output, compactions, compaction cost share, cache share,
+and mid-run cache misses, plus paired B−A differences with an exact sign test.
+`calibration-04` (5 repeats per arm, split task) found B cheaper and faster in
+4 of 5 pairs (p = 0.375). A's costliest runs were its two 3-compaction runs.
+
+Inspect the plan and fixture without sending model requests:
+
+```sh
+python3 -m routing_experiment.calibration \
+  --model deepseek/deepseek-v4.1-flash-1017 \
+  --provider-a deepinfra/fp8/flex --provider-b pearl-research/fp8 \
+  --feasibility-manifest results/feasibility-05/manifest.json \
+  --feasibility-report results/feasibility-05/summary-reconciled.json \
+  --output-dir results/calibration-01
+```
+
+When a Pi binary and an OpenRouter key are available, add `--pi-bin PATH`,
+`--env-file .env`, and `--execute` to run the billable pilot. The defaults
+allow at most 18 model requests and 180 seconds per attempt, and stop between
+attempts at a $0.20 resolved-cost budget. The printed uncached list-price
+estimate is a planning estimate, not a guaranteed spend cap. Use a new output
+directory for each run. Pi session data, task copies, and journals stay local;
+`manifest.json` and `summary.json` are the shareable metadata files. A pilot
+needs both tasks to pass, at least one compaction in each attempt, resolved
+billing, correct providers, and the same actual model revision before it is
+valid for comparison.
+
+## Policy comparisons (`compare.py`) and hidden-test quality
+
+`compare.py` runs one task under fixed-a, fixed-b, compaction-aware,
+switch-at-request (a timing control that switches after `--switch-after` agent
+requests) and sticky, for `--repeats` rounds with rotated order, under a hard
+`--max-usd` cap with a reserve. `--concurrency N` runs attempts in parallel
+(each with its own task marker; the budget reserves money for every attempt in
+flight). Costs come from `usage.cost` in each response, so there is no billing
+wait (`--no-inline-cost` restores the delayed lookup). `--context-window`,
+`--reserve-tokens` and `--max-output-tokens` set Pi's window; compaction starts
+at window minus reserve (6,384 tokens at the 16k default, 22,768 at 32k).
+`python3 -m routing_experiment.compare_summary results/comparison-01` prints
+per-policy tables and paired sign tests.
+
+`task_cases/exercism_hidden` measures quality instead of pass/fail. It bundles
+12 exercises from Aider's polyglot (hardest-Exercism) Python set. The agent
+sees each exercise's instructions, stub and a few example tests
+(`<module>_examples_test.py`, about 20% of the cases). The full test files
+(208 tests) live in `hidden/` beside the seed, are never copied into the
+workspace, and are overlaid into a scratch copy only for grading. `task.json`
+declares `hidden_tests` and `score_tests`; `check_task` then also returns a
+per-file score (tests passed, exercises fully solved, per-exercise mean), each
+file run in its own subprocess with a timeout, so a hang or import error only
+costs that exercise. Scores appear in calibration and comparison rows
+(`score_*`) and in a quality table in `compare_summary`. See
+`task_cases/exercism_hidden/SOURCE.json` for selection, provenance and the
+one documentation change. Twelve exercises are about three times longer than
+the four-exercise tasks, so allow more requests (for example
+`--max-requests 120`), and use `--context-window 32768` to get compactions
+that are rarer and larger.
+
+## Pipelines and feasibility reconciliation
+
+`pipeline.py` chains calibration, config derivation and a policy comparison
+into one command (the orchestration behind the overnight run and Tests A/B).
+It is a dry run by default and prints the planned commands and budget. With
+`--execute` it runs each step from the repo root, skips steps whose output
+already exists (rerun the same command to resume after a stop), stops if
+calibration lacks a valid run on both providers, and refuses to start if the
+step caps exceed `--total-cap`. With the timing control in `--policies`, it
+derives the switch point from calibration (`--switch-rule late|half`) unless
+`--switch-after` is given. See the module docstring for a full example.
+
+`reconcile_feasibility.py` turns a feasibility run into the
+`summary-reconciled.json` that calibration and comparisons require. It only
+does read-only billing lookups, and retries for up to `--max-wait` seconds
+because OpenRouter's billing records lag a few minutes:
+`python3 -m routing_experiment.reconcile_feasibility results/feasibility-11 --env-file .env`.
+
+## Running on another machine (for example a Mac mini)
+
+Everything except the API key and raw run data travels through git. The
+harness is standard-library Python; the agent is the Pi CLI.
+
+1. Install Python 3.13 and Node 22, then the Pi version these results used:
+   `npm install -g @earendil-works/pi-coding-agent@1.6.0` (check with `pi --version`).
+   The results were produced on Python 3.13. The harness is standard library
+   only, so newer versions (Homebrew may install 3.15) should work; if a test
+   fails only there, rerun it with `python3.13` (`brew install python@3.13`).
+2. Clone the branch and move into it; every command below runs from the repo root:
+   `git clone -b routing-baselines https://github.com/allenh99/AISystemsProject.git`, then
+   `cd AISystemsProject`.
+3. Copy `.env` (one line, `OPENROUTER_API_KEY=...`) into the repo root by hand,
+   for example with AirDrop or a password manager. It is gitignored; never commit it.
+4. Check the install offline (no requests, about 10 seconds), from the repo root:
+   `python3 -m unittest discover -s routing_experiment -t .`
+   It should end with `OK (skipped=3)`. If it says
+   `Start directory is not importable: 'routing_experiment'`, you are not in the
+   repo root: `cd` into `AISystemsProject` and run it again.
+5. Dry-run first, then add `--execute`. Keep long runs alive across sleep and
+   disconnects: start a `tmux` session, and run the pipeline under
+   `caffeinate -i` so the Mac does not sleep mid-run.
+
+Only summaries and manifests are committed. Raw journals, Pi sessions and
+logs stay on the machine that ran them; copy `results/` with `rsync` if you
+need them elsewhere. Pi's bash tool is not sandboxed, so the agent could read
+files outside its workspace (including hidden tests); comparison rows count
+such references in `outside_access_mentions`. Running the agent in a container
+would prevent it rather than detect it.
 
 ## Compaction strategy x model matrix (`compaction_matrix.py`)
 

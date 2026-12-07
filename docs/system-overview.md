@@ -6,12 +6,12 @@ success. The experiment should use the same exact model at both providers so
 that provider routing, rather than model capability, is the main variable.
 
 The repository currently supplies provider checks, a live routing gateway,
-compaction instrumentation, baseline policies, and supporting diagnostics.
-**The adaptive compaction-aware policy is a placeholder, and the complete
-coding-task experiment has not yet been automated.**
+compaction instrumentation, baseline policies, and a small coding-task harness.
+**The adaptive policy can make a forecast-based boundary decision, but its
+forecasts still need calibration and the repeated coding-task comparison has
+not yet been automated.**
 
-See the [experiment plan](../compaction-aware-routing-experiment-plan.md) for
-the study protocol and the [routing README](../routing_experiment/README.md)
+See the [report](report/report.tex) for the study and its results, and the [routing README](../routing_experiment/README.md)
 for commands, configuration, and operational limits.
 
 ## Architecture
@@ -44,12 +44,14 @@ standard library; the small TypeScript extension runs inside Pi.
 | --- | --- |
 | [feasibility.py](../routing_experiment/feasibility.py) | Discover endpoints, save prices/capabilities, and optionally test tools, cache reads, provider identity, and billing |
 | [gateway.py](../routing_experiment/gateway.py) | Accept Pi requests, apply routing decisions, stream responses, and record measurements |
-| [policy.py](../routing_experiment/policy.py) | Define the routing interface, baseline policies, and adaptive placeholder |
+| [policy.py](../routing_experiment/policy.py) | Define the routing interface, baseline policies, forecast-based adaptive policy, and placeholder |
 | [pi-compaction.ts](../routing_experiment/pi-compaction.ts) | Report Pi compaction events and attach request-phase headers |
 | [compaction.py](../routing_experiment/compaction.py) | Validate event ordering and track active compaction and the next routing boundary |
 | [openrouter.py](../routing_experiment/openrouter.py) | Share discovery, generation metadata, and non-streaming replay transport |
 | [telemetry.py](../routing_experiment/telemetry.py) | Write append-only journals and normalize usage/billing fields |
 | [reconcile.py](../routing_experiment/reconcile.py) | Recover pending charges without replaying inference requests |
+| [task_harness.py](../routing_experiment/task_harness.py) | Run Pi on a fresh task snapshot, check success, and reconcile attempt costs |
+| [calibration.py](../routing_experiment/calibration.py) | Plan and run a bounded A/B fixed-provider coding-task pilot |
 
 ## What happens during a run
 
@@ -59,7 +61,7 @@ standard library; the small TypeScript extension runs inside Pi.
    reads are inconclusive; missing charges are not treated as free requests.
 2. **Start the gateway and Pi.** Pi uses the gateway as its OpenRouter endpoint.
    For instrumented runs, the extension registers its bridge ID and run ID.
-   The adaptive placeholder requires registration; other policies can require
+   Both compaction-aware policies require registration; other policies can require
    it with `--require-compaction-events`.
 3. **Receive a model request.** The gateway checks the model and request phase,
    then constructs `RequestInfo` and `RoutingState` for the selected policy.
@@ -105,14 +107,19 @@ request between successful compactions. Session replacement requires a new run.
 
 All live policies implement `choose(RequestInfo, RoutingState)` in
 [policy.py](../routing_experiment/policy.py). The gateway applies their results;
-policy implementations do not perform HTTP requests or rewrite prompts.
+policy implementations do not perform HTTP requests or rewrite prompts. A
+policy that learns from the run (currently only `RecentLatencyPolicy`) also
+defines `observe(provider, outcome)`, which the gateway calls after each
+request with its status and timing, before the next request is routed.
 
 | Policy | Current behavior | Role in the study |
 | --- | --- | --- |
 | `FixedPolicy` | Always select the configured endpoint | Run once with A and once with B as fixed-provider baselines |
-| `NativeStickyPolicy` | Return no manually selected endpoint | Let OpenRouter manage routing with a stable session ID |
+| `NativeStickyPolicy` | Return no manually selected endpoint, optionally restricted to A and B | Let OpenRouter manage routing and stickiness with a stable session ID |
 | `RequestPricePolicy` | Select the lowest estimated current-request cost | Baseline that ignores cache reuse and switching penalties |
-| `CompactionAwarePlaceholder` | Stay on the current endpoint at every turn | Exercise the integration until the adaptive algorithm is implemented |
+| `RecentLatencyPolicy` | Select the lowest recent median TTFT, exploring unmeasured endpoints first | Naive latency baseline from the proposal; ignores price and cache |
+| `CompactionAwarePolicy` | Compare frozen remaining-cost forecasts at the first request after compaction | Proposed boundary decision; needs calibrated inputs |
+| `CompactionAwarePlaceholder` | Stay on the current endpoint at every turn | Preserve the original no-switch integration control |
 
 The request-price baseline freezes prices from a feasibility manifest. It uses
 one common forecast for all endpoints: serialized context bytes divided by four
@@ -121,15 +128,20 @@ request's output cap. It includes input/output prices and the request fee.
 This is an approximation for text workloads with flat prices, not measured
 token usage. Its predictions never replace billed charges in the analysis.
 
-The adaptive implementation belongs in `CompactionAwarePlaceholder.choose()`.
-It can inspect `request.first_post_compaction` to distinguish the boundary from
-ordinary turns. For now it always retains `state.current_provider` and records
-`implemented=false`; the boundary reason is `adaptive_policy_not_implemented`.
-These runs must not be presented as results from an adaptive algorithm.
+`CompactionAwarePolicy.choose()` inspects the first post-compaction request,
+estimates its input tokens from its measured serialized byte size and a frozen
+calibration ratio, then applies per-turn growth, output, and cache forecasts.
+It switches only when projected savings exceed a pre-registered margin. The
+gateway marks the decision as made so later compactions cannot trigger another
+switch. Provider token prices and the alternative's cold first request are in
+the frozen config. The placeholder
+remains available separately; it always retains `state.current_provider` and
+records `implemented=false`. Placeholder runs must not be presented as results
+from the adaptive algorithm.
 
 The existing `choose_after_compaction()` helper compares forecast remaining
-costs, but it is not connected to the live placeholder. Remaining-turn, token,
-and cache forecasts still need to be designed and validated before using it.
+costs for offline analysis. Remaining-turn, token, and cache forecasts still
+need to be calibrated and validated before using the live policy in the study.
 
 ## What the experiment records
 
@@ -146,7 +158,7 @@ no first-delta timing. Logs omit prompts, summaries, answers, and credentials.
 
 Count one resolved charge per request. Keep unknown charges visible and include
 compaction, retries, and failed attempts in task cost. Gateway response durations
-exclude tool execution, so a task harness must separately measure total wall time.
+exclude tool execution. The coding-task harness measures total wall time separately.
 
 ## Supporting diagnostics and remaining work
 
@@ -160,15 +172,18 @@ It checks retained information, not coding-task success or provider-switching
 savings. Its existing configuration disables extensions and does not automatically
 load the compaction bridge.
 
+The [coding-task harness](../routing_experiment/task_harness.py) runs Pi against
+a fresh synthetic repository snapshot and checks whether its tests pass. The
+[calibration command](../routing_experiment/calibration.py) runs one task on
+each fixed provider with native automatic `pi-default` compaction and resolved
+generation charges. This pilot is a small calibration check, not the repeated
+adaptive-policy comparison.
+
 To complete the experiment, the remaining work is to:
 
-- Validate the integration with real Pi and two suitable provider endpoints.
-- Run matched continuations from the same compacted checkpoint to measure the
-  switching penalty before and after compaction. The harness is
-  [phase1.py](../routing_experiment/phase1.py); it has not been run live yet.
-- Implement and calibrate the adaptive policy while preserving its interface.
-- Add reproducible coding tasks, clean repository resets, success checks, and
-  full-task time limits and timing.
+- Finish a valid two-provider coding-task calibration pilot.
+- Calibrate the adaptive policy's frozen forecasts and margin.
+- Add more representative coding tasks and validate their outcome checks.
 - Run repeated, randomized policy comparisons and analyze cost, success, cache
   behavior, and completion time against both sticky and cheaper fixed routing.
 

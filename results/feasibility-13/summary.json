@@ -1,0 +1,44 @@
+{
+  "executed": true,
+  "endpoints": {
+    "crusoe/fp8": {
+      "tool_round_trip": "pass",
+      "provider_identity": "unknown",
+      "model_identity": "unknown",
+      "endpoint_identity_note": "Generation provider_name verifies the provider, not a particular region or variant.",
+      "cache_reads": "pass",
+      "cache_note": "Positive cache reads required to demonstrate caching; missing or zero reads are inconclusive.",
+      "billing": "unknown",
+      "total_cost_usd": null,
+      "request_count": 5,
+      "compatibility": {
+        "context": "pass",
+        "output_limit": "pass",
+        "parameters": "pass",
+        "prices": "pass"
+      },
+      "error_type": null,
+      "ready_for_cache_study": false
+    },
+    "doubleword/fp8": {
+      "tool_round_trip": "pass",
+      "provider_identity": "unknown",
+      "model_identity": "unknown",
+      "endpoint_identity_note": "Generation provider_name verifies the provider, not a particular region or variant.",
+      "cache_reads": "pass",
+      "cache_note": "Positive cache reads required to demonstrate caching; missing or zero reads are inconclusive.",
+      "billing": "unknown",
+      "total_cost_usd": null,
+      "request_count": 5,
+      "compatibility": {
+        "context": "pass",
+        "output_limit": "pass",
+        "parameters": "pass",
+        "prices": "pass"
+      },
+      "error_type": null,
+      "ready_for_cache_study": false
+    }
+  },
+  "ready_for_cache_study": false
+}

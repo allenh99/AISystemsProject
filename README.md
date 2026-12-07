@@ -1,6 +1,6 @@
 # Compaction-Aware Provider Switching
 
-This repository holds a cost-first experiment skeleton for comparing language models or two providers serving the same model. It is based on the [experiment plan](compaction-aware-routing-experiment-plan.md).
+This repository holds a cost-first experiment skeleton for comparing language models or two providers serving the same model. The study and its results are written up in the [report](docs/report/report.tex).
 
 Read the [system overview](docs/system-overview.md) for the architecture, request flow, compaction handling, policies, and how the code supports the experiment.
 

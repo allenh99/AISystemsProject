@@ -1,0 +1,7948 @@
+{
+ "endpoints": [
+  {
+   "tag": "cohere/fp8",
+   "quantization": "fp8",
+   "input": 0.045,
+   "cached": 0.0025,
+   "output": 0.27,
+   "ttft_s": 0.6085,
+   "tok_s": 101
+  },
+  {
+   "tag": "tenstorrent/fp8",
+   "quantization": "fp8",
+   "input": 0.054,
+   "cached": 0.0024,
+   "output": 0.3,
+   "ttft_s": 0.636,
+   "tok_s": 86
+  },
+  {
+   "tag": "morph/fp8",
+   "quantization": "fp8",
+   "input": 0.059,
+   "cached": 0.005,
+   "output": 0.52,
+   "ttft_s": 0.52,
+   "tok_s": 129
+  },
+  {
+   "tag": "pareto-inference/fp8",
+   "quantization": "fp8",
+   "input": 0.075,
+   "cached": 0.0015,
+   "output": 0.3,
+   "ttft_s": 1.082,
+   "tok_s": 105
+  },
+  {
+   "tag": "deepinfra/fp8/flex",
+   "quantization": "fp8",
+   "input": 0.0784,
+   "cached": 0.0023520000000000004,
+   "output": 0.2352,
+   "ttft_s": 1.237,
+   "tok_s": 106
+  },
+  {
+   "tag": "inference-net/us",
+   "quantization": "fp8",
+   "input": 0.08,
+   "cached": 0.008,
+   "output": 0.635,
+   "ttft_s": 0.265,
+   "tok_s": 141
+  },
+  {
+   "tag": "inference-net/fp8",
+   "quantization": "fp8",
+   "input": 0.08,
+   "cached": 0.008,
+   "output": 0.635,
+   "ttft_s": 0.265,
+   "tok_s": 160
+  },
+  {
+   "tag": "deepinfra/fp8",
+   "quantization": "fp8",
+   "input": 0.098,
+   "cached": 0.0029400000000000003,
+   "output": 0.29400000000000004,
+   "ttft_s": 0.5305,
+   "tok_s": 115
+  },
+  {
+   "tag": "doubleword/fp8",
+   "quantization": "fp8",
+   "input": 0.15,
+   "cached": 0.003,
+   "output": 0.6,
+   "ttft_s": 0.3275,
+   "tok_s": 223
+  },
+  {
+   "tag": "makora/fp8",
+   "quantization": "fp8",
+   "input": 0.15,
+   "cached": 0.006,
+   "output": 0.7999999999999999,
+   "ttft_s": 0.506,
+   "tok_s": 131
+  },
+  {
+   "tag": "crusoe/fp8",
+   "quantization": "fp8",
+   "input": 0.2117,
+   "cached": 0.00511,
+   "output": 0.876,
+   "ttft_s": 0.508,
+   "tok_s": 189
+  },
+  {
+   "tag": "venice/fp8",
+   "quantization": "fp8",
+   "input": 0.3,
+   "cached": 0.0075,
+   "output": 1.2,
+   "ttft_s": 1.37,
+   "tok_s": 121
+  },
+  {
+   "tag": "mistral/fp8",
+   "quantization": "fp8",
+   "input": 0.3,
+   "cached": 0.007,
+   "output": 1.2,
+   "ttft_s": 1.176,
+   "tok_s": 123
+  },
+  {
+   "tag": "parasail/fp8",
+   "quantization": "fp8",
+   "input": 0.3,
+   "cached": 0.006,
+   "output": 1.2,
+   "ttft_s": 0.749,
+   "tok_s": 161
+  },
+  {
+   "tag": "morph/fast",
+   "quantization": "fp8",
+   "input": 0.6,
+   "cached": 0.014,
+   "output": 2.4,
+   "ttft_s": 0.438,
+   "tok_s": 248
+  }
+ ],
+ "workloads": [
+  {
+   "name": "swebench-32k",
+   "agent_n": 8387,
+   "agent_uncached": 13687190,
+   "agent_cached": 120678272,
+   "agent_out": 4420909,
+   "comp_n": 414,
+   "comp_in": 4324475,
+   "comp_out": 1587722
+  },
+  {
+   "name": "exercism-6k",
+   "agent_n": 1310,
+   "agent_uncached": 1892154,
+   "agent_cached": 4906624,
+   "agent_out": 252542,
+   "comp_n": 362,
+   "comp_in": 1801250,
+   "comp_out": 556811
+  }
+ ],
+ "pairs": {
+  "swebench-32k": [
+   {
+    "a": "inference-net/us",
+    "b": "parasail/fp8",
+    "all_a": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.143726968426166,
+    "time_ratio": 1.0235474535586104,
+    "agent": "inference-net/us",
+    "compaction": "parasail/fp8",
+    "advantage": 0.8992386624817589,
+    "cost_gain": null,
+    "time_gain": 0.020817815233195036,
+    "beats_all": false,
+    "mix": [
+     8.070287491,
+     43748.23286819963
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     13.51894374,
+     61715.47743801653
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.943752690512561,
+    "time_ratio": 1.0507381167833039,
+    "agent": "cohere/fp8",
+    "compaction": "venice/fp8",
+    "advantage": 0.48994059207796853,
+    "cost_gain": 0.4987746558372902,
+    "time_gain": 0.023942903216129352,
+    "beats_all": false,
+    "mix": [
+     5.31387356,
+     62563.71515911137
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "deepinfra/fp8/flex",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.0724633991717467,
+    "time_ratio": 1.0123494215824478,
+    "agent": "pareto-inference/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.4866029498976683,
+    "cost_gain": null,
+    "time_gain": 0.005981685483233412,
+    "beats_all": false,
+    "mix": [
+     3.2463004124,
+     66669.2566720575
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "deepinfra/fp8/flex",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.0144649241008123,
+    "time_ratio": 1.116811683992496,
+    "agent": "tenstorrent/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.35040326905825003,
+    "cost_gain": 0.005041685684729291,
+    "time_gain": 0.03691837739204573,
+    "beats_all": false,
+    "mix": [
+     3.0674798672,
+     72230.67803861342
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "doubleword/fp8",
+    "all_a": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "all_b": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.071863484213083,
+    "time_ratio": 1.5069191845556036,
+    "agent": "doubleword/fp8",
+    "compaction": "inference-net/us",
+    "advantage": 0.2805983268434671,
+    "cost_gain": 0.019171967014943392,
+    "time_gain": 0.11120000998825097,
+    "beats_all": false,
+    "mix": [
+     6.421820186000001,
+     33941.59625218649
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "all_b": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.071863484213083,
+    "time_ratio": 1.3372580028819714,
+    "agent": "doubleword/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.27662324538915095,
+    "cost_gain": 0.018903967904759122,
+    "time_gain": 0.07870264156925555,
+    "beats_all": false,
+    "mix": [
+     6.421820186000001,
+     32604.419035874438
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     13.458604604,
+     59200.63453658536
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.921687226547312,
+    "time_ratio": 1.095373471031452,
+    "agent": "cohere/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": 0.2158566171339365,
+    "cost_gain": 0.3035626696518815,
+    "time_gain": 0.019198032421598454,
+    "beats_all": false,
+    "mix": [
+     5.31387356,
+     62270.0386807132
+    ]
+   },
+   {
+    "a": "doubleword/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.036191014703829,
+    "time_ratio": 1.0620895418199376,
+    "agent": "doubleword/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.14812991675190385,
+    "cost_gain": 0.20738207883822501,
+    "time_gain": 0.008796180051396374,
+    "beats_all": false,
+    "mix": [
+     11.472876516,
+     29154.883374584115
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     13.51894374,
+     61715.47743801653
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.054286522055743,
+    "time_ratio": 1.0815397030654867,
+    "agent": "pareto-inference/fp8",
+    "compaction": "venice/fp8",
+    "advantage": 0.13779602022248807,
+    "cost_gain": 0.1969675923714217,
+    "time_gain": 0.010603033004150886,
+    "beats_all": false,
+    "mix": [
+     5.736438258,
+     64867.47865958284
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     13.51894374,
+     61715.47743801653
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.410968463675733,
+    "time_ratio": 1.2227927492155324,
+    "agent": "tenstorrent/fp8",
+    "compaction": "venice/fp8",
+    "advantage": 0.12783635121965384,
+    "cost_gain": 0.19411291955946464,
+    "time_gain": 0.024433119710582152,
+    "beats_all": false,
+    "mix": [
+     5.5576177128,
+     70428.90002613876
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "all_b": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.5579468632085107,
+    "time_ratio": 1.0999266929702185,
+    "agent": "inference-net/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.11814457446771287,
+    "cost_gain": 0.054107497326333465,
+    "time_gain": 0.01103396977658444,
+    "beats_all": false,
+    "mix": [
+     7.1740144205,
+     38464.1937526455
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.25,
+    "time_ratio": 1.1871843514510123,
+    "agent": "deepinfra/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.09167163833707814,
+    "cost_gain": 0.018949373214971477,
+    "time_gain": 0.01651537955013349,
+    "beats_all": false,
+    "mix": [
+     3.70835704008,
+     58382.617890484005
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     13.458604604,
+     59200.63453658536
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.391280976906042,
+    "time_ratio": 1.2747369840933829,
+    "agent": "tenstorrent/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": 0.08787295905256517,
+    "cost_gain": 0.14154802118435172,
+    "time_gain": 0.020045338299595095,
+    "beats_all": false,
+    "mix": [
+     5.5576177128,
+     70135.22354774059
+    ]
+   },
+   {
+    "a": "makora/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.6201109179828952,
+    "time_ratio": 1.1459279150661221,
+    "agent": "makora/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.08526778538957142,
+    "cost_gain": 0.04387474080890941,
+    "time_gain": 0.01127760392443189,
+    "beats_all": false,
+    "mix": [
+     9.516484232,
+     48162.93227575743
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.784205782174191,
+    "time_ratio": 1.1649278362642435,
+    "agent": "morph/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.07643673598469833,
+    "cost_gain": 0.08668106579014445,
+    "time_gain": 0.01125165822183205,
+    "beats_all": false,
+    "mix": [
+     6.91241715,
+     48803.565732293326
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "venice/fp8",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     13.51894374,
+     61715.47743801653
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.348073904660102,
+    "time_ratio": 1.094896092816798,
+    "agent": "deepinfra/fp8/flex",
+    "compaction": "venice/fp8",
+    "advantage": 0.06843962280874732,
+    "cost_gain": 0.11338488373238353,
+    "time_gain": 0.0060759656197021394,
+    "beats_all": false,
+    "mix": [
+     5.599317688544,
+     65770.25710073288
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "makora/fp8",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.6478764812152686,
+    "time_ratio": 1.3428273186839468,
+    "agent": "makora/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.052217848880552475,
+    "cost_gain": 0.03684234732804614,
+    "time_gain": 0.016577795937894213,
+    "beats_all": false,
+    "mix": [
+     7.0263463864,
+     53481.846380527146
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.4318828773495897,
+    "time_ratio": 1.2961620558025206,
+    "agent": "deepinfra/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.05173581835460753,
+    "cost_gain": 0.07330658468189089,
+    "time_gain": 0.012549874263642735,
+    "beats_all": false,
+    "mix": [
+     6.198494885680001,
+     53063.703785714286
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     13.458604604,
+     59200.63453658536
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.036191014703829,
+    "time_ratio": 1.1274835086709711,
+    "agent": "pareto-inference/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": 0.0507982976507389,
+    "cost_gain": 0.08294623069880414,
+    "time_gain": 0.005931013763716075,
+    "beats_all": false,
+    "mix": [
+     5.736438258,
+     64573.80218118467
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.2326254400167314,
+    "time_ratio": 1.1126543769089823,
+    "agent": "deepinfra/fp8",
+    "compaction": "morph/fp8",
+    "advantage": 0.0504131525722015,
+    "cost_gain": 0.011109335474083326,
+    "time_gain": 0.005250732119295609,
+    "beats_all": false,
+    "mix": [
+     4.07664545068,
+     55415.192937141896
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.326245763969984,
+    "time_ratio": 1.4202877395759579,
+    "agent": "inference-net/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.048191749617300744,
+    "cost_gain": 0.08165539003445466,
+    "time_gain": 0.01539195293309914,
+    "beats_all": false,
+    "mix": [
+     11.272896391,
+     36436.67308870968
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "crusoe/fp8",
+    "all_a": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "all_b": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.5579468632085107,
+    "time_ratio": 1.2394770729877749,
+    "agent": "inference-net/us",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.043443835874181325,
+    "cost_gain": 0.020714387341818186,
+    "time_gain": 0.008921391900178155,
+    "beats_all": false,
+    "mix": [
+     7.1740144205,
+     42187.477041652586
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "inference-net/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.030065426924049,
+    "time_ratio": 1.8920133221631745,
+    "agent": "tenstorrent/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.04021329428973103,
+    "cost_gain": 0.03324745460939915,
+    "time_gain": 0.02102556544640788,
+    "beats_all": false,
+    "mix": [
+     3.7091702827999997,
+     66773.02310465116
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "morph/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.56306909181413,
+    "time_ratio": 1.4752254395410038,
+    "agent": "tenstorrent/fp8",
+    "compaction": "morph/fp8",
+    "advantage": 0.04018181977644128,
+    "cost_gain": 0.019967207719097768,
+    "time_gain": 0.014056099599372818,
+    "beats_all": false,
+    "mix": [
+     3.4357682778000003,
+     69263.25308527131
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "morph/fast",
+    "all_a": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.326245763969984,
+    "time_ratio": 1.600483106284335,
+    "agent": "inference-net/us",
+    "compaction": "morph/fast",
+    "advantage": 0.039783843384262635,
+    "cost_gain": 0.06830368757462801,
+    "time_gain": 0.01645826745737433,
+    "beats_all": false,
+    "mix": [
+     11.272896391,
+     40159.956377716764
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "deepinfra/fp8/flex",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.5407818000209144,
+    "time_ratio": 1.32092586483982,
+    "agent": "morph/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.038284943803148286,
+    "cost_gain": 0.014441003964623667,
+    "time_gain": 0.011616484271232408,
+    "beats_all": false,
+    "mix": [
+     4.4222793044,
+     54122.479837063045
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "inference-net/us",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.030065426924049,
+    "time_ratio": 1.6789951196806552,
+    "agent": "tenstorrent/fp8",
+    "compaction": "inference-net/us",
+    "advantage": 0.03690809420499874,
+    "cost_gain": 0.030855118848417074,
+    "time_gain": 0.01630934258501393,
+    "beats_all": false,
+    "mix": [
+     3.7091702827999997,
+     68110.20032096321
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "all_b": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.6008955095009763,
+    "time_ratio": 1.4270069154514793,
+    "agent": "deepinfra/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.03594027909404271,
+    "cost_gain": 0.01895991529000518,
+    "time_gain": 0.011433993079633109,
+    "beats_all": false,
+    "mix": [
+     4.35004745568,
+     52924.96295652175
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.877556298616813,
+    "time_ratio": 1.4767230310412753,
+    "agent": "cohere/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.03381495263919204,
+    "cost_gain": 0.06396245681927382,
+    "time_gain": 0.01193483051877009,
+    "beats_all": false,
+    "mix": [
+     5.31387356,
+     59046.57906681631
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.2680811551260156,
+    "time_ratio": 1.3258613547535443,
+    "agent": "tenstorrent/fp8",
+    "compaction": "deepinfra/fp8",
+    "advantage": 0.033376057882216065,
+    "cost_gain": 0.008411540903553782,
+    "time_gain": 0.008798217041377177,
+    "beats_all": false,
+    "mix": [
+     3.2455976308,
+     70765.95586552072
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "doubleword/fp8",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.1449267983434934,
+    "time_ratio": 2.2654759015209325,
+    "agent": "doubleword/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.031508273373504925,
+    "cost_gain": 0.01914168732480992,
+    "time_gain": 0.030590528679492968,
+    "beats_all": false,
+    "mix": [
+     5.7801297704,
+     38062.0739698367
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.468966757523099,
+    "time_ratio": 1.326446471994733,
+    "agent": "makora/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.03107296458277331,
+    "cost_gain": 0.02108526064718763,
+    "time_gain": 0.009504768735613789,
+    "beats_all": false,
+    "mix": [
+     7.114527557000001,
+     53560.32885132679
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.3921028910870954,
+    "time_ratio": 1.715066652734256,
+    "agent": "doubleword/fp8",
+    "compaction": "morph/fp8",
+    "advantage": 0.030135088827587864,
+    "cost_gain": 0.0092686230442377,
+    "time_gain": 0.018206125723933764,
+    "beats_all": false,
+    "mix": [
+     6.148418181,
+     35094.64901649459
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "inference-net/fp8",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.2987688372546051,
+    "time_ratio": 1.28252487480954,
+    "agent": "morph/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.029963329182853826,
+    "cost_gain": 0.008402232415747557,
+    "time_gain": 0.006895137058306244,
+    "beats_all": false,
+    "mix": [
+     5.06396972,
+     48664.82490310077
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "morph/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.7518663059480906,
+    "time_ratio": 1.26765193952006,
+    "agent": "cohere/fp8",
+    "compaction": "morph/fp8",
+    "advantage": 0.029379682382804584,
+    "cost_gain": 0.01864410493688351,
+    "time_gain": 0.0065100239878106425,
+    "beats_all": false,
+    "mix": [
+     3.1920241250000005,
+     61398.06821824392
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.351906003366661,
+    "time_ratio": 1.718531179286469,
+    "agent": "tenstorrent/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.028435424288941885,
+    "cost_gain": 0.05062708828844398,
+    "time_gain": 0.01330068235106352,
+    "beats_all": false,
+    "mix": [
+     5.5576177128,
+     66911.7639338437
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "inference-net/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.2752693652017215,
+    "time_ratio": 1.6257951450350356,
+    "agent": "cohere/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.028351063750816113,
+    "cost_gain": 0.027801635800876134,
+    "time_gain": 0.01190457119297439,
+    "beats_all": false,
+    "mix": [
+     3.46542613,
+     58907.83823762377
+    ]
+   },
+   {
+    "a": "venice/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     13.51894374,
+     61715.47743801653
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.9910733949100672,
+    "time_ratio": 2.197595075949441,
+    "agent": "morph/fast",
+    "compaction": "venice/fp8",
+    "advantage": 0.027764014554795824,
+    "cost_gain": 0.015590375878279605,
+    "time_gain": 0.026274761766081456,
+    "beats_all": false,
+    "mix": [
+     23.714600308,
+     35188.60138922954
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "pareto-inference/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.0879765008416653,
+    "time_ratio": 1.130603662306323,
+    "agent": "tenstorrent/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.025235395866827548,
+    "cost_gain": 0.0021907801835125973,
+    "time_gain": 0.0030695411066625766,
+    "beats_all": false,
+    "mix": [
+     3.1556610378,
+     72309.16050941306
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "inference-net/us",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.00111938687622,
+    "time_ratio": 1.5033824804540068,
+    "agent": "inference-net/us",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.02403736623487085,
+    "cost_gain": 0.013294746276050873,
+    "time_gain": 0.011117968406879952,
+    "beats_all": false,
+    "mix": [
+     5.5801496454,
+     49067.14697296935
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "all_b": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.6008955095009763,
+    "time_ratio": 1.2663429050564285,
+    "agent": "deepinfra/fp8",
+    "compaction": "inference-net/us",
+    "advantage": 0.02334376655115597,
+    "cost_gain": 0.012458424156373216,
+    "time_gain": 0.005123924758579812,
+    "beats_all": false,
+    "mix": [
+     4.35004745568,
+     54262.1401728338
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "crusoe/fp8",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.1176376716895455,
+    "time_ratio": 1.863408116454233,
+    "agent": "crusoe/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.022345678579303363,
+    "cost_gain": 0.018022519822012528,
+    "time_gain": 0.01625502693328451,
+    "beats_all": false,
+    "mix": [
+     8.09943143132,
+     43142.276344015176
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "inference-net/us",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.2752693652017215,
+    "time_ratio": 1.442749943744269,
+    "agent": "cohere/fp8",
+    "compaction": "inference-net/us",
+    "advantage": 0.021661498778985405,
+    "cost_gain": 0.02157970754656191,
+    "time_gain": 0.007131294640173369,
+    "beats_all": false,
+    "mix": [
+     3.46542613,
+     60245.01545393583
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "all_b": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.1183011849722146,
+    "time_ratio": 1.1311026101739827,
+    "agent": "deepinfra/fp8",
+    "compaction": "makora/fp8",
+    "advantage": 0.020555574368044616,
+    "cost_gain": 0.018159374532713102,
+    "time_gain": 0.002459885517487548,
+    "beats_all": false,
+    "mix": [
+     4.91473483568,
+     55221.48972369732
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.6861778135443735,
+    "time_ratio": 1.4996852390905466,
+    "agent": "tenstorrent/fp8",
+    "compaction": "makora/fp8",
+    "advantage": 0.020409907016805146,
+    "cost_gain": 0.02424940319190927,
+    "time_gain": 0.007535751089150833,
+    "beats_all": false,
+    "mix": [
+     4.273857662799999,
+     69069.54987182673
+    ]
+   },
+   {
+    "a": "mistral/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     13.458604604,
+     59200.63453658536
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.0,
+    "time_ratio": 2.1080453129662065,
+    "agent": "morph/fast",
+    "compaction": "mistral/fp8",
+    "advantage": 0.019055862753800334,
+    "cost_gain": 0.010923351999588049,
+    "time_gain": 0.01674359999950792,
+    "beats_all": false,
+    "mix": [
+     23.714600308,
+     34894.92491083137
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 6.925867416537168,
+    "time_ratio": 2.0267604263058416,
+    "agent": "deepinfra/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.018661485945611567,
+    "cost_gain": 0.04459547204145453,
+    "time_gain": 0.011013654030919695,
+    "beats_all": false,
+    "mix": [
+     9.40110378568,
+     49475.42729523142
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "parasail/fp8",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.289853596686987,
+    "time_ratio": 1.5387833095933263,
+    "agent": "parasail/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.01863315632580065,
+    "cost_gain": 0.01755042178126731,
+    "time_gain": 0.008901067794218398,
+    "beats_all": false,
+    "mix": [
+     10.8477884864,
+     49231.55254576351
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "all_b": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.4941101373516363,
+    "time_ratio": 1.5696029973581778,
+    "agent": "deepinfra/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.018350354443613492,
+    "cost_gain": 0.020060675016502327,
+    "time_gain": 0.007427195902149797,
+    "beats_all": false,
+    "mix": [
+     5.30222181518,
+     51502.94795916724
+    ]
+   },
+   {
+    "a": "makora/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.269538564993067,
+    "time_ratio": 1.7918448848721968,
+    "agent": "makora/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.018282827246022648,
+    "cost_gain": 0.026301713093258572,
+    "time_gain": 0.009093410930416157,
+    "beats_all": false,
+    "mix": [
+     12.719093132000001,
+     44574.65578527456
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 8.782561953812085,
+    "time_ratio": 2.687203324582734,
+    "agent": "tenstorrent/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.017475792816848273,
+    "cost_gain": 0.0460364102370161,
+    "time_gain": 0.013108969994093833,
+    "beats_all": false,
+    "mix": [
+     8.7602266128,
+     63323.487443360835
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.1627340639843684,
+    "time_ratio": 2.0810759565025374,
+    "agent": "tenstorrent/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.01714338351646927,
+    "cost_gain": 0.023799499545822278,
+    "time_gain": 0.010388073165871314,
+    "beats_all": false,
+    "mix": [
+     4.6613446423,
+     65351.00810729666
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 5.618793180548957,
+    "time_ratio": 1.82155435539318,
+    "agent": "morph/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.016810629510822406,
+    "cost_gain": 0.035578329527301,
+    "time_gain": 0.008572984393688254,
+    "beats_all": false,
+    "mix": [
+     10.11502605,
+     45215.28924181045
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 9.843374453094624,
+    "time_ratio": 2.3090969115553777,
+    "agent": "cohere/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.016280701840227063,
+    "cost_gain": 0.04451115160375674,
+    "time_gain": 0.010738397742665828,
+    "beats_all": false,
+    "mix": [
+     8.51648246,
+     55458.302576333444
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.544748770470442,
+    "time_ratio": 1.7882554773254236,
+    "agent": "cohere/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.015658188874360934,
+    "cost_gain": 0.02479228583269588,
+    "time_gain": 0.007902451658589715,
+    "beats_all": false,
+    "mix": [
+     4.4176004895,
+     57485.82324026927
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.0106310898080806,
+    "time_ratio": 1.288670091395815,
+    "agent": "cohere/fp8",
+    "compaction": "makora/fp8",
+    "advantage": 0.015116520740406869,
+    "cost_gain": 0.020531544979110583,
+    "time_gain": 0.0036067223212504773,
+    "beats_all": false,
+    "mix": [
+     4.03011351,
+     61204.36500479934
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.0,
+    "time_ratio": 2.2378398734892024,
+    "agent": "doubleword/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.014936963242118462,
+    "cost_gain": 0.008514340627588934,
+    "time_gain": 0.014617139358434561,
+    "beats_all": false,
+    "mix": [
+     5.868310941000001,
+     38140.55644063634
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "inference-net/fp8",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.865909259394461,
+    "time_ratio": 1.6734540893876542,
+    "agent": "pareto-inference/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.01439819713131274,
+    "cost_gain": 0.010870850290636724,
+    "time_gain": 0.006365753641181415,
+    "beats_all": false,
+    "mix": [
+     3.8879908280000004,
+     61211.60173809524
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "morph/fast",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 8.657334270671459,
+    "time_ratio": 2.4061382622504777,
+    "agent": "morph/fast",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.013548182952092147,
+    "cost_gain": 0.015037526743867602,
+    "time_gain": 0.014661077327750682,
+    "beats_all": false,
+    "mix": [
+     21.224462462400002,
+     36990.3794017042
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.4212478901330408,
+    "time_ratio": 1.1393043211151246,
+    "agent": "cohere/fp8",
+    "compaction": "deepinfra/fp8",
+    "advantage": 0.01338646153856854,
+    "cost_gain": 0.0051352364821868335,
+    "time_gain": 0.0016907040653703076,
+    "beats_all": false,
+    "mix": [
+     3.001853478,
+     62900.77099849333
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.023412836033777,
+    "time_ratio": 1.410683344201301,
+    "agent": "morph/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.012721488373778622,
+    "cost_gain": 0.010500227468790313,
+    "time_gain": 0.004143794611164542,
+    "beats_all": false,
+    "mix": [
+     6.0161440795,
+     47242.80990574628
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.7185278805729187,
+    "time_ratio": 1.0165803807973601,
+    "agent": "makora/fp8",
+    "compaction": "morph/fp8",
+    "advantage": 0.01131367433988939,
+    "cost_gain": 0.005314543985823317,
+    "time_gain": 0.0001871939733598671,
+    "beats_all": false,
+    "mix": [
+     7.394634797,
+     50514.421427185036
+    ]
+   },
+   {
+    "a": "crusoe/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.7768891649233183,
+    "time_ratio": 1.2912567252465192,
+    "agent": "crusoe/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.009904575149590894,
+    "cost_gain": 0.012363093252508284,
+    "time_gain": 0.0024740383300519975,
+    "beats_all": false,
+    "mix": [
+     13.79217817692,
+     34235.08574876259
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "mistral/fp8",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     13.458604604,
+     59200.63453658536
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.3286671353357296,
+    "time_ratio": 1.1414072778468065,
+    "agent": "deepinfra/fp8/flex",
+    "compaction": "mistral/fp8",
+    "advantage": 0.009704699340163936,
+    "cost_gain": 0.017958304377988843,
+    "time_gain": 0.0012528106195627275,
+    "beats_all": false,
+    "mix": [
+     5.599317688544,
+     65476.58062233472
+    ]
+   },
+   {
+    "a": "parasail/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.0180955073519145,
+    "time_ratio": 1.563662828450081,
+    "agent": "morph/fast",
+    "compaction": "parasail/fp8",
+    "advantage": 0.009161624539706592,
+    "cost_gain": 0.005322707039193464,
+    "time_gain": 0.0046347750199629,
+    "beats_all": false,
+    "mix": [
+     23.714600308,
+     31671.465296934482
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "inference-net/fp8",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.00111938687622,
+    "time_ratio": 1.6941202794363737,
+    "agent": "inference-net/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.009026862237417221,
+    "cost_gain": 0.005080790025420057,
+    "time_gain": 0.005689676592999571,
+    "beats_all": false,
+    "mix": [
+     5.5801496454,
+     45343.86368396226
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.906987477705316,
+    "time_ratio": 1.8406768223776508,
+    "agent": "crusoe/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.008539433568363286,
+    "cost_gain": 0.006777941657103659,
+    "time_gain": 0.006135637745845912,
+    "beats_all": false,
+    "mix": [
+     8.18761260192,
+     43220.75881481481
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.1655409415047293,
+    "time_ratio": 1.1727021581098669,
+    "agent": "deepinfra/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.005938828731321899,
+    "cost_gain": 0.0009340978656326993,
+    "time_gain": 0.001009222022992473,
+    "beats_all": false,
+    "mix": [
+     3.79653821068,
+     58461.10036128365
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "all_b": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.7159414386747949,
+    "time_ratio": 1.9082764178554075,
+    "agent": "doubleword/fp8",
+    "compaction": "deepinfra/fp8",
+    "advantage": 0.005508193090037361,
+    "cost_gain": 0.00275908354037524,
+    "time_gain": 0.004116308860237283,
+    "beats_all": false,
+    "mix": [
+     5.958247534000001,
+     36597.351796744006
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "inference-net/us",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.2987688372546051,
+    "time_ratio": 1.1381278241805886,
+    "agent": "inference-net/us",
+    "compaction": "morph/fp8",
+    "advantage": 0.005295197225403947,
+    "cost_gain": 0.0013264833923752883,
+    "time_gain": 0.0007771244522406517,
+    "beats_all": false,
+    "mix": [
+     5.948438056,
+     46099.72201962724
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 8.072382029407658,
+    "time_ratio": 2.376786325900534,
+    "agent": "morph/fast",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.005254711103859111,
+    "cost_gain": 0.0062189995343944204,
+    "time_gain": 0.005806299354551792,
+    "beats_all": false,
+    "mix": [
+     21.312643633,
+     37068.86187250384
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.1759530016833306,
+    "time_ratio": 2.530109956622011,
+    "agent": "tenstorrent/fp8",
+    "compaction": "doubleword/fp8",
+    "advantage": 0.00397190816891671,
+    "cost_gain": 0.003769311513107221,
+    "time_gain": 0.0030703551993662703,
+    "beats_all": false,
+    "mix": [
+     3.9563132628,
+     63995.465201063715
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.0,
+    "time_ratio": 1.520012040099738,
+    "agent": "parasail/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.003748918123037681,
+    "cost_gain": 0.0037481360394627794,
+    "time_gain": 0.0019116716322753469,
+    "beats_all": false,
+    "mix": [
+     10.935969657000001,
+     49310.035016563146
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "pareto-inference/fp8",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.4366754158797823,
+    "time_ratio": 1.304812189031553,
+    "agent": "pareto-inference/fp8",
+    "compaction": "morph/fp8",
+    "advantage": 0.0029721168878635573,
+    "cost_gain": 0.0012593021322762077,
+    "time_gain": 0.0008173932985165999,
+    "beats_all": false,
+    "mix": [
+     3.614588823,
+     63701.83171871539
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "inference-net/us",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.865909259394461,
+    "time_ratio": 1.4850430576667921,
+    "agent": "pareto-inference/fp8",
+    "compaction": "inference-net/us",
+    "advantage": 0.0009024911502368282,
+    "cost_gain": 0.0009638206942796934,
+    "time_gain": 0.00038443687697764517,
+    "beats_all": false,
+    "mix": [
+     3.8879908280000004,
+     62548.778954407295
+    ]
+   },
+   {
+    "a": "makora/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "all_b": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.177410537767485,
+    "time_ratio": 1.387675161598952,
+    "agent": "crusoe/fp8",
+    "compaction": "makora/fp8",
+    "advantage": 0.0007859200738833394,
+    "cost_gain": 0.00012524789769918776,
+    "time_gain": 0.00034721606352661194,
+    "beats_all": false,
+    "mix": [
+     9.30580922692,
+     39981.14817722848
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.4387781493084066,
+    "time_ratio": 2.174107568744757,
+    "agent": "cohere/fp8",
+    "compaction": "doubleword/fp8",
+    "advantage": 0.0003212253551445332,
+    "cost_gain": 0.00044437344369929743,
+    "time_gain": 0.000250573195690329,
+    "beats_all": false,
+    "mix": [
+     3.7125691100000004,
+     56130.280334036324
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "tenstorrent/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.1207862244367195,
+    "time_ratio": 0.8592937089767599,
+    "agent": "cohere/fp8",
+    "compaction": "tenstorrent/fp8",
+    "advantage": null,
+    "cost_gain": -0.03165124212028991,
+    "time_gain": -0.04245774234362676,
+    "beats_all": false,
+    "mix": [
+     2.8211029100000005,
+     67600.053458554
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "pareto-inference/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.2193890746542033,
+    "time_ratio": 0.9715206143659084,
+    "agent": "cohere/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": null,
+    "cost_gain": null,
+    "time_gain": 0.006212008441715433,
+    "beats_all": false,
+    "mix": [
+     2.911916885,
+     64443.975642385674
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "deepinfra/fp8/flex",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.1369983121064327,
+    "time_ratio": 0.9596692541664931,
+    "agent": "cohere/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": null,
+    "cost_gain": null,
+    "time_gain": 0.007422283510114758,
+    "beats_all": false,
+    "mix": [
+     2.8237357144,
+     64365.49317158603
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     13.51894374,
+     61715.47743801653
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.8219919943246223,
+    "time_ratio": 0.828885346226125,
+    "agent": "morph/fp8",
+    "compaction": "venice/fp8",
+    "advantage": null,
+    "cost_gain": -0.4429223343104336,
+    "time_gain": -0.02278654462432006,
+    "beats_all": false,
+    "mix": [
+     6.91241715,
+     52320.70182458838
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     13.458604604,
+     59200.63453658536
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.8093965902744786,
+    "time_ratio": 0.8640963949821797,
+    "agent": "morph/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": null,
+    "cost_gain": -0.4429223343104336,
+    "time_gain": -0.017045636339386494,
+    "beats_all": false,
+    "mix": [
+     6.91241715,
+     52027.0253461902
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "inference-net/fp8",
+    "all_a": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "all_b": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.0,
+    "time_ratio": 1.126872436962792,
+    "agent": "inference-net/us",
+    "compaction": "inference-net/fp8",
+    "advantage": null,
+    "cost_gain": 0.0,
+    "time_gain": -0.09334763582931616,
+    "beats_all": false,
+    "mix": [
+     6.221840061,
+     43609.49203900709
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "makora/fp8",
+    "all_a": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "all_b": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.3231976555624934,
+    "time_ratio": 0.8932040489645895,
+    "agent": "inference-net/us",
+    "compaction": "makora/fp8",
+    "advantage": null,
+    "cost_gain": -0.09075890322857982,
+    "time_gain": -0.021344174479624778,
+    "beats_all": false,
+    "mix": [
+     6.786527441,
+     45906.01880618266
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "venice/fp8",
+    "all_a": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "all_b": [
+     13.51894374,
+     61715.47743801653
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.1728208387644052,
+    "time_ratio": 0.7282884475853078,
+    "agent": "inference-net/us",
+    "compaction": "venice/fp8",
+    "advantage": null,
+    "cost_gain": -0.2970901553041385,
+    "time_gain": -0.051587798241604865,
+    "beats_all": false,
+    "mix": [
+     8.070287491,
+     47265.36896049469
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "mistral/fp8",
+    "all_a": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "all_b": [
+     13.458604604,
+     59200.63453658536
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.163122881984992,
+    "time_ratio": 0.7592261401783216,
+    "agent": "inference-net/us",
+    "compaction": "mistral/fp8",
+    "advantage": null,
+    "cost_gain": -0.2970901553041385,
+    "time_gain": -0.04505391078645338,
+    "beats_all": false,
+    "mix": [
+     8.070287491,
+     46971.69248209652
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "all_b": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.3231976555624934,
+    "time_ratio": 0.7926398939812582,
+    "agent": "inference-net/fp8",
+    "compaction": "makora/fp8",
+    "advantage": null,
+    "cost_gain": -0.09075890322857982,
+    "time_gain": -0.05757696304428972,
+    "beats_all": false,
+    "mix": [
+     6.786527441,
+     42182.73551717558
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "all_b": [
+     13.51894374,
+     61715.47743801653
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.1728208387644052,
+    "time_ratio": 0.6462918283352732,
+    "agent": "inference-net/fp8",
+    "compaction": "venice/fp8",
+    "advantage": null,
+    "cost_gain": -0.2970901553041385,
+    "time_gain": -0.09165766905553796,
+    "beats_all": false,
+    "mix": [
+     8.070287491,
+     43542.085671487606
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "all_b": [
+     13.458604604,
+     59200.63453658536
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.163122881984992,
+    "time_ratio": 0.6737463046168999,
+    "agent": "inference-net/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": null,
+    "cost_gain": -0.2970901553041385,
+    "time_gain": -0.08429481137611083,
+    "beats_all": false,
+    "mix": [
+     8.070287491,
+     43248.409193089436
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.143726968426166,
+    "time_ratio": 0.9083081811081752,
+    "agent": "inference-net/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": null,
+    "cost_gain": -0.2970901553041385,
+    "time_gain": -0.003478416062608014,
+    "beats_all": false,
+    "mix": [
+     8.070287491,
+     40024.949579192544
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "all_b": [
+     13.51894374,
+     61715.47743801653
+    ],
+    "trade_off": false,
+    "cost_ratio": 3.478459123728081,
+    "time_ratio": 0.9222629084342151,
+    "agent": "deepinfra/fp8",
+    "compaction": "venice/fp8",
+    "advantage": null,
+    "cost_gain": null,
+    "time_gain": 0.005921790240726921,
+    "beats_all": false,
+    "mix": [
+     6.198494885680001,
+     56580.83987800935
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "all_b": [
+     13.458604604,
+     59200.63453658536
+    ],
+    "trade_off": false,
+    "cost_ratio": 3.462933708268584,
+    "time_ratio": 0.961440635948195,
+    "agent": "deepinfra/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": null,
+    "cost_gain": null,
+    "time_gain": 0.011081441255520796,
+    "beats_all": false,
+    "mix": [
+     6.198494885680001,
+     56287.16339961118
+    ]
+   },
+   {
+    "a": "doubleword/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "all_b": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.2344833787615495,
+    "time_ratio": 0.5927352031343333,
+    "agent": "doubleword/fp8",
+    "compaction": "makora/fp8",
+    "advantage": null,
+    "cost_gain": -0.047615257738852,
+    "time_gain": -0.17011795670548846,
+    "beats_all": false,
+    "mix": [
+     6.986507566,
+     34900.94580305001
+    ]
+   },
+   {
+    "a": "doubleword/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "all_b": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.453493738852658,
+    "time_ratio": 0.8225239187948234,
+    "agent": "doubleword/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": null,
+    "cost_gain": -0.10571828962775243,
+    "time_gain": -0.04544705191139253,
+    "beats_all": false,
+    "mix": [
+     7.3739945455,
+     31182.40403851994
+    ]
+   },
+   {
+    "a": "doubleword/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "all_b": [
+     13.51894374,
+     61715.47743801653
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.0271432610278715,
+    "time_ratio": 0.48329628758431586,
+    "agent": "doubleword/fp8",
+    "compaction": "venice/fp8",
+    "advantage": null,
+    "cost_gain": -0.24011295461397064,
+    "time_gain": -0.21569265356289802,
+    "beats_all": false,
+    "mix": [
+     8.270267616,
+     36260.29595736204
+    ]
+   },
+   {
+    "a": "doubleword/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "all_b": [
+     13.458604604,
+     59200.63453658536
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.0180955073519145,
+    "time_ratio": 0.5038267134426458,
+    "agent": "doubleword/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": null,
+    "cost_gain": -0.24011295461397064,
+    "time_gain": -0.20584661320700315,
+    "beats_all": false,
+    "mix": [
+     8.270267616,
+     35966.61947896387
+    ]
+   },
+   {
+    "a": "doubleword/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.0,
+    "time_ratio": 0.6792318155140209,
+    "agent": "doubleword/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": null,
+    "cost_gain": -0.24011295461397064,
+    "time_gain": -0.09777424180994876,
+    "beats_all": false,
+    "mix": [
+     8.270267616,
+     32743.159865066984
+    ]
+   },
+   {
+    "a": "makora/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "all_b": [
+     13.51894374,
+     61715.47743801653
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.6420984647533523,
+    "time_ratio": 0.8153662630946943,
+    "agent": "makora/fp8",
+    "compaction": "venice/fp8",
+    "advantage": null,
+    "cost_gain": -0.15593381019697072,
+    "time_gain": -0.0270137271995623,
+    "beats_all": false,
+    "mix": [
+     9.516484232,
+     51680.06836805249
+    ]
+   },
+   {
+    "a": "makora/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "all_b": [
+     13.458604604,
+     59200.63453658536
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.6347692824965334,
+    "time_ratio": 0.850003021211585,
+    "agent": "makora/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": null,
+    "cost_gain": -0.15593381019697072,
+    "time_gain": -0.02117763246914217,
+    "beats_all": false,
+    "mix": [
+     9.516484232,
+     51386.39188965432
+    ]
+   },
+   {
+    "a": "crusoe/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "all_b": [
+     13.51894374,
+     61715.47743801653
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.3946694140065814,
+    "time_ratio": 0.5875771835212404,
+    "agent": "crusoe/fp8",
+    "compaction": "venice/fp8",
+    "advantage": null,
+    "cost_gain": -0.09246318810585663,
+    "time_gain": -0.14003107942797866,
+    "beats_all": false,
+    "mix": [
+     10.589569276919999,
+     41340.49833154051
+    ]
+   },
+   {
+    "a": "crusoe/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "all_b": [
+     13.458604604,
+     59200.63453658536
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.3884445824616591,
+    "time_ratio": 0.6125374617444093,
+    "agent": "crusoe/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": null,
+    "cost_gain": -0.09246318810585663,
+    "time_gain": -0.1319324757298359,
+    "beats_all": false,
+    "mix": [
+     10.589569276919999,
+     41046.82185314234
+    ]
+   },
+   {
+    "a": "crusoe/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.3759949193718142,
+    "time_ratio": 0.825789743001326,
+    "agent": "crusoe/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": null,
+    "cost_gain": -0.09246318810585663,
+    "time_gain": -0.0430403652948812,
+    "beats_all": false,
+    "mix": [
+     10.589569276919999,
+     37823.362239245456
+    ]
+   },
+   {
+    "a": "venice/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     13.51894374,
+     61715.47743801653
+    ],
+    "all_b": [
+     13.458604604,
+     59200.63453658536
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.0044833129269632,
+    "time_ratio": 0.9592510176404787,
+    "agent": "venice/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": null,
+    "cost_gain": -0.0044833129269632455,
+    "time_gain": -0.03751930094026834,
+    "beats_all": false,
+    "mix": [
+     13.51894374,
+     61421.800959618355
+    ]
+   },
+   {
+    "a": "venice/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     13.51894374,
+     61715.47743801653
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.0135716305139357,
+    "time_ratio": 0.7115336421904394,
+    "agent": "venice/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": null,
+    "cost_gain": -0.013571630513935729,
+    "time_gain": -0.3253209875768146,
+    "beats_all": false,
+    "mix": [
+     13.51894374,
+     58198.34134572148
+    ]
+   },
+   {
+    "a": "mistral/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     13.458604604,
+     59200.63453658536
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.0090477536759572,
+    "time_ratio": 0.7417595906654725,
+    "agent": "mistral/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": null,
+    "cost_gain": -0.009047753675957226,
+    "time_gain": -0.27473950347816234,
+    "beats_all": false,
+    "mix": [
+     13.458604604,
+     55977.174922688486
+    ]
+   }
+  ],
+  "exercism-6k": [
+   {
+    "a": "cohere/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     2.11604448,
+     8979.507768595042
+    ],
+    "trade_off": true,
+    "cost_ratio": 5.330153310475785,
+    "time_ratio": 1.005713038212221,
+    "agent": "cohere/fp8",
+    "compaction": "venice/fp8",
+    "advantage": 11.820853165566385,
+    "cost_gain": null,
+    "time_gain": 0.06736915228882645,
+    "beats_all": false,
+    "mix": [
+     1.3741480299999997,
+     8395.23464323705
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "deepinfra/fp8/flex",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.0824567251859554,
+    "time_ratio": 1.0794342513656328,
+    "agent": "tenstorrent/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 1.0924076369927507,
+    "cost_gain": null,
+    "time_gain": 0.08166528212679003,
+    "beats_all": false,
+    "mix": [
+     0.4618947608,
+     9470.422845985082
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     2.1135911679999997,
+     8546.37769105691
+    ],
+    "trade_off": true,
+    "cost_ratio": 5.323973606220026,
+    "time_ratio": 1.0566825345261732,
+    "agent": "cohere/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": 1.0421931407789455,
+    "cost_gain": null,
+    "time_gain": 0.057678582330903616,
+    "beats_all": false,
+    "mix": [
+     1.3741480299999997,
+     8250.181540771151
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "deepinfra/fp8/flex",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.0726566423579575,
+    "time_ratio": 1.0195899325502094,
+    "agent": "pareto-inference/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.8063234506630961,
+    "cost_gain": 0.05474526486893816,
+    "time_gain": 0.015541457067628772,
+    "beats_all": false,
+    "mix": [
+     0.4972140331999999,
+     9523.309867026055
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     0.848664467,
+     5501.53625
+    ],
+    "all_b": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.7862886480906477,
+    "time_ratio": 1.0720758467623952,
+    "agent": "inference-net/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.6492668303985453,
+    "cost_gain": null,
+    "time_gain": 0.04535385050499452,
+    "beats_all": false,
+    "mix": [
+     1.220080543,
+     5055.523447089948
+    ]
+   },
+   {
+    "a": "doubleword/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.009307459504004,
+    "time_ratio": 1.045324326408038,
+    "agent": "doubleword/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.5975700879214583,
+    "cost_gain": null,
+    "time_gain": 0.026583715403316277,
+    "beats_all": false,
+    "mix": [
+     2.8671645719999996,
+     3965.26198148416
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     2.11604448,
+     8979.507768595042
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.013961189256007,
+    "time_ratio": 1.05988301973627,
+    "agent": "pareto-inference/fp8",
+    "compaction": "venice/fp8",
+    "advantage": 0.5396985506004072,
+    "cost_gain": null,
+    "time_gain": 0.03153515109077887,
+    "beats_all": false,
+    "mix": [
+     1.4335822859999998,
+     8920.265706414797
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "pareto-inference/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.1611043963357575,
+    "time_ratio": 1.1005802955422714,
+    "agent": "tenstorrent/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.5381122490669321,
+    "cost_gain": null,
+    "time_gain": 0.05162910381113284,
+    "beats_all": false,
+    "mix": [
+     0.4918518636,
+     9464.340788482834
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     2.11604448,
+     8979.507768595042
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.660627983566255,
+    "time_ratio": 1.166486367101579,
+    "agent": "tenstorrent/fp8",
+    "compaction": "venice/fp8",
+    "advantage": 0.5068776919297724,
+    "cost_gain": null,
+    "time_gain": 0.07874576810272371,
+    "beats_all": false,
+    "mix": [
+     1.3982630135999998,
+     8867.378685373824
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.0797271161118462,
+    "time_ratio": 1.1093797911103966,
+    "agent": "morph/fp8",
+    "compaction": "deepinfra/fp8",
+    "advantage": 0.4576175137949351,
+    "cost_gain": 0.03559789769266786,
+    "time_gain": null,
+    "beats_all": false,
+    "mix": [
+     0.60771698,
+     7672.765705089316
+    ]
+   },
+   {
+    "a": "makora/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.713078601798897,
+    "time_ratio": 1.1186320395147342,
+    "agent": "makora/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.3835505225196024,
+    "cost_gain": 0.16352616924303187,
+    "time_gain": 0.0432584060607506,
+    "beats_all": false,
+    "mix": [
+     1.7238446439999997,
+     6320.252942866626
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     2.1135911679999997,
+     8546.37769105691
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.655224517491846,
+    "time_ratio": 1.2256038492552843,
+    "agent": "tenstorrent/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": 0.33977863230693495,
+    "cost_gain": 0.287534960252133,
+    "time_gain": 0.06995103994595853,
+    "beats_all": false,
+    "mix": [
+     1.3982630135999998,
+     8722.32558290792
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.179045153469963,
+    "time_ratio": 1.1376140676216588,
+    "agent": "morph/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.334573714287386,
+    "cost_gain": 0.24684550483315093,
+    "time_gain": 0.04346332001497488,
+    "beats_all": false,
+    "mix": [
+     1.4760402459999997,
+     6368.481338629688
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "crusoe/fp8",
+    "all_a": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "all_b": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.7862886480906477,
+    "time_ratio": 1.204905188159403,
+    "agent": "inference-net/us",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.31354211279579924,
+    "cost_gain": 0.1465252452142045,
+    "time_gain": 0.05891301073956834,
+    "beats_all": false,
+    "mix": [
+     1.220080543,
+     5268.213961274345
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "venice/fp8",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     2.11604448,
+     8979.507768595042
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.3056021318225035,
+    "time_ratio": 1.080646056604016,
+    "agent": "deepinfra/fp8/flex",
+    "compaction": "venice/fp8",
+    "advantage": 0.2563726239938875,
+    "cost_gain": 0.2259983483422492,
+    "time_gain": 0.020021091005764657,
+    "beats_all": false,
+    "mix": [
+     1.4278313316479998,
+     9100.6254997661
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "deepinfra/fp8/flex",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.3496588951398079,
+    "time_ratio": 1.3583925880460466,
+    "agent": "morph/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.2522581063515123,
+    "cost_gain": 0.07440821886444549,
+    "time_gain": 0.0718846662133874,
+    "beats_all": false,
+    "mix": [
+     0.5396719932,
+     8339.61788474477
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.432501255545464,
+    "time_ratio": 1.2620460567023644,
+    "agent": "deepinfra/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.21157668204695512,
+    "cost_gain": 0.17600816262116625,
+    "time_gain": 0.04997383594439908,
+    "beats_all": false,
+    "mix": [
+     1.4826521145599998,
+     6620.563807453416
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     0.848664467,
+     5501.53625
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.980981884328143,
+    "time_ratio": 1.3768103825397635,
+    "agent": "inference-net/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.21041799193328448,
+    "cost_gain": 0.2046941207492725,
+    "time_gain": 0.06822851191744939,
+    "beats_all": false,
+    "mix": [
+     2.768085882,
+     4329.299145161291
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     0.848664467,
+     5501.53625
+    ],
+    "all_b": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.242354679614505,
+    "time_ratio": 1.3171131176778252,
+    "agent": "inference-net/fp8",
+    "compaction": "doubleword/fp8",
+    "advantage": 0.20688385092909256,
+    "cost_gain": 0.04271052018088162,
+    "time_gain": 0.056984958845438416,
+    "beats_all": false,
+    "mix": [
+     0.9552635819999999,
+     4541.002813901346
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "doubleword/fp8",
+    "all_a": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "all_b": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.242354679614505,
+    "time_ratio": 1.480302381287156,
+    "agent": "inference-net/us",
+    "compaction": "doubleword/fp8",
+    "advantage": 0.1942462118378051,
+    "cost_gain": 0.04023776475114016,
+    "time_gain": 0.07586841468103689,
+    "beats_all": false,
+    "mix": [
+     0.9552635819999999,
+     4753.693328085743
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     2.1135911679999997,
+     8546.37769105691
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.009307459504004,
+    "time_ratio": 1.1135978485344515,
+    "agent": "pareto-inference/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": 0.19293794939739672,
+    "cost_gain": 0.17609704449742491,
+    "time_gain": 0.020937460640446326,
+    "beats_all": false,
+    "mix": [
+     1.4335822859999998,
+     8775.212603948896
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "pareto-inference/fp8",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.2582394420016199,
+    "time_ratio": 1.332293056923797,
+    "agent": "morph/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.18678440002999275,
+    "cost_gain": 0.042806178935566375,
+    "time_gain": 0.05061330700186617,
+    "beats_all": false,
+    "mix": [
+     0.5696290959999999,
+     8333.535827242526
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "morph/fast",
+    "all_a": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.980981884328143,
+    "time_ratio": 1.5473960895992112,
+    "agent": "inference-net/us",
+    "compaction": "morph/fast",
+    "advantage": 0.18219269336077637,
+    "cost_gain": 0.18206624184602127,
+    "time_gain": 0.08071342930960679,
+    "beats_all": false,
+    "mix": [
+     2.768085882,
+     4541.989659345687
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.3530709064824442,
+    "time_ratio": 1.3217254344163503,
+    "agent": "tenstorrent/fp8",
+    "compaction": "deepinfra/fp8",
+    "advantage": 0.18178646380793945,
+    "cost_gain": 0.05216313329822586,
+    "time_gain": 0.0500317132682504,
+    "beats_all": false,
+    "mix": [
+     0.5299397476000001,
+     8803.570666329626
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.25,
+    "time_ratio": 1.2244612700997637,
+    "agent": "deepinfra/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.17893139386518997,
+    "cost_gain": 0.03876676155413816,
+    "time_gain": 0.03575798542767583,
+    "beats_all": false,
+    "mix": [
+     0.54628386176,
+     8591.700353568498
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "inference-net/us",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.7268122541153808,
+    "time_ratio": 1.5693675266885518,
+    "agent": "inference-net/us",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.16095599683803435,
+    "cost_gain": 0.08462410919905161,
+    "time_gain": 0.06749769709321796,
+    "beats_all": false,
+    "mix": [
+     0.6231694292000001,
+     7838.9559764485475
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": true,
+    "cost_ratio": 5.311614197708509,
+    "time_ratio": 1.4381721170048054,
+    "agent": "cohere/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.15735321374086864,
+    "cost_gain": 0.16412362677206793,
+    "time_gain": 0.05816395734138957,
+    "beats_all": false,
+    "mix": [
+     1.3741480299999997,
+     7027.142257733227
+    ]
+   },
+   {
+    "a": "makora/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "all_b": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.2315536416017219,
+    "time_ratio": 1.368814299199483,
+    "agent": "makora/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.15041669098027577,
+    "cost_gain": 0.030076594431855064,
+    "time_gain": 0.047521244935986307,
+    "beats_all": false,
+    "mix": [
+     1.3843875049999999,
+     5720.647473807505
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.64441758534303,
+    "time_ratio": 1.6680783725483743,
+    "agent": "tenstorrent/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.13855011574572718,
+    "cost_gain": 0.14111931621785667,
+    "time_gain": 0.07200421787166289,
+    "beats_all": false,
+    "mix": [
+     1.3982630135999998,
+     7499.286299869998
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.5474471244918544,
+    "time_ratio": 1.139555968949854,
+    "agent": "cohere/fp8",
+    "compaction": "deepinfra/fp8",
+    "advantage": 0.1316258951193836,
+    "cost_gain": 0.05357554248788676,
+    "time_gain": 0.017204644234239397,
+    "beats_all": false,
+    "mix": [
+     0.505824764,
+     8331.426624192854
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.285455338395412,
+    "time_ratio": 1.3920416613549924,
+    "agent": "morph/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.12820570558684719,
+    "cost_gain": 0.08788427364704132,
+    "time_gain": 0.042816866939374254,
+    "beats_all": false,
+    "mix": [
+     1.1365831069999999,
+     5768.875869570567
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "makora/fp8",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.504629130809445,
+    "time_ratio": 1.3814431045480715,
+    "agent": "makora/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.12678914864340762,
+    "cost_gain": 0.10669697118855226,
+    "time_gain": 0.0394503099683029,
+    "beats_all": false,
+    "mix": [
+     0.7874763912,
+     8291.389488981707
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "inference-net/fp8",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     0.848664467,
+     5501.53625
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.7268122541153808,
+    "time_ratio": 1.7638109101575687,
+    "agent": "inference-net/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.12565157700416296,
+    "cost_gain": 0.06725010061899661,
+    "time_gain": 0.0648566689488339,
+    "beats_all": false,
+    "mix": [
+     0.6231694292000001,
+     7626.265462264151
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "inference-net/us",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.609846232173076,
+    "time_ratio": 1.5392144200200493,
+    "agent": "inference-net/us",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.11341440152777271,
+    "cost_gain": 0.05300887945366728,
+    "time_gain": 0.04616094203588683,
+    "beats_all": false,
+    "mix": [
+     0.6531265319999999,
+     7832.873918946301
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "all_b": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.3814498032923046,
+    "time_ratio": 1.2816800049222354,
+    "agent": "inference-net/us",
+    "compaction": "deepinfra/fp8",
+    "advantage": 0.10409520077639484,
+    "cost_gain": 0.03418374357002263,
+    "time_gain": 0.024678414508844115,
+    "beats_all": false,
+    "mix": [
+     0.691214416,
+     7172.103796793093
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.5895225767349814,
+    "time_ratio": 1.7102113978798068,
+    "agent": "morph/fp8",
+    "compaction": "doubleword/fp8",
+    "advantage": 0.10372318095271582,
+    "cost_gain": 0.04453162922493159,
+    "time_gain": 0.055368708151610324,
+    "beats_all": false,
+    "mix": [
+     0.8717661459999999,
+     5254.355236381965
+    ]
+   },
+   {
+    "a": "makora/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.434129408454504,
+    "time_ratio": 1.75789590316591,
+    "agent": "makora/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.10240722380617395,
+    "cost_gain": 0.09491760050021125,
+    "time_gain": 0.05866088746687925,
+    "beats_all": false,
+    "mix": [
+     2.9323928439999998,
+     4994.423171878847
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 6.372884723953588,
+    "time_ratio": 1.7877255775040581,
+    "agent": "morph/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.10027640890946843,
+    "cost_gain": 0.11754855779937023,
+    "time_gain": 0.05899322006916241,
+    "beats_all": false,
+    "mix": [
+     2.684588446,
+     5042.65156764191
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.338929915032441,
+    "time_ratio": 2.0411444048394274,
+    "agent": "tenstorrent/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.09957689421768112,
+    "cost_gain": 0.09114633411668371,
+    "time_gain": 0.07159345674755346,
+    "beats_all": false,
+    "mix": [
+     1.0588058746,
+     6899.6808308108775
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.818585907909935,
+    "time_ratio": 1.759819573306831,
+    "agent": "cohere/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.09775438796077995,
+    "cost_gain": 0.09591616805338388,
+    "time_gain": 0.05619626123602062,
+    "beats_all": false,
+    "mix": [
+     1.034690891,
+     6427.536788674106
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "all_b": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.4676681015281017,
+    "time_ratio": 1.544302887490971,
+    "agent": "deepinfra/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.09505446770730708,
+    "cost_gain": 0.06999938142076734,
+    "time_gain": 0.04226244330791995,
+    "beats_all": false,
+    "mix": [
+     1.14319497556,
+     6020.958338394295
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 6.880976444307646,
+    "time_ratio": 1.983266627734165,
+    "agent": "deepinfra/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.09455566671441851,
+    "cost_gain": 0.11273287454849767,
+    "time_gain": 0.06579600633095561,
+    "beats_all": false,
+    "mix": [
+     2.6912003145599996,
+     5294.7340364656375
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 9.310449034983693,
+    "time_ratio": 2.621333945105389,
+    "agent": "tenstorrent/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.09332591190588968,
+    "cost_gain": 0.1191424828813471,
+    "time_gain": 0.08924875301882818,
+    "beats_all": false,
+    "mix": [
+     2.6068112136,
+     6173.4565288822205
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 10.647947212440052,
+    "time_ratio": 2.260043323653516,
+    "agent": "cohere/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.09062528457454655,
+    "cost_gain": 0.11873340541595012,
+    "time_gain": 0.07421698521396713,
+    "beats_all": false,
+    "mix": [
+     2.58269623,
+     5701.312486745449
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.322208792671515,
+    "time_ratio": 2.507675253395148,
+    "agent": "tenstorrent/fp8",
+    "compaction": "doubleword/fp8",
+    "advantage": 0.08304759115921845,
+    "cost_gain": 0.05917824190567622,
+    "time_gain": 0.07596489610027934,
+    "beats_all": false,
+    "mix": [
+     0.7939889135999999,
+     6385.1601976222755
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.3349775052934616,
+    "time_ratio": 1.3549006913914803,
+    "agent": "makora/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.08172177277272258,
+    "cost_gain": 0.06598376859618837,
+    "time_gain": 0.02412607467103134,
+    "beats_all": false,
+    "mix": [
+     0.8174334939999999,
+     8285.307431479461
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "inference-net/fp8",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     0.848664467,
+     5501.53625
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.609846232173076,
+    "time_ratio": 1.72992185764909,
+    "agent": "inference-net/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.08062559906529221,
+    "cost_gain": 0.03821394779695553,
+    "time_gain": 0.04089335444983322,
+    "beats_all": false,
+    "mix": [
+     0.6531265319999999,
+     7620.183404761905
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.7111526467413376,
+    "time_ratio": 1.491177003362063,
+    "agent": "tenstorrent/fp8",
+    "compaction": "makora/fp8",
+    "advantage": 0.07734252425598331,
+    "cost_gain": 0.06241369311222511,
+    "time_gain": 0.0316720845348849,
+    "beats_all": false,
+    "mix": [
+     0.9053511136,
+     8203.332532575892
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.6558070988542544,
+    "time_ratio": 2.162049869650998,
+    "agent": "cohere/fp8",
+    "compaction": "doubleword/fp8",
+    "advantage": 0.0750868266020388,
+    "cost_gain": 0.06037380267973702,
+    "time_gain": 0.05823887887301604,
+    "beats_all": false,
+    "mix": [
+     0.7698739299999999,
+     5913.016155485504
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "inference-net/us",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.2794434655554243,
+    "time_ratio": 1.155312198033985,
+    "agent": "inference-net/us",
+    "compaction": "morph/fp8",
+    "advantage": 0.07087958799209182,
+    "cost_gain": 0.017324623007377138,
+    "time_gain": 0.010209121242261587,
+    "beats_all": false,
+    "mix": [
+     0.746804952,
+     6642.8323552696675
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     0.848664467,
+     5501.53625
+    ],
+    "all_b": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.3814498032923046,
+    "time_ratio": 1.4404791341533092,
+    "agent": "inference-net/fp8",
+    "compaction": "deepinfra/fp8",
+    "advantage": 0.07029459133085081,
+    "cost_gain": 0.023310592454574786,
+    "time_gain": 0.023925460826207057,
+    "beats_all": false,
+    "mix": [
+     0.691214416,
+     6959.413282608696
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "mistral/fp8",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     2.1135911679999997,
+     8546.37769105691
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.300610277692279,
+    "time_ratio": 1.1354131552752997,
+    "agent": "deepinfra/fp8/flex",
+    "compaction": "mistral/fp8",
+    "advantage": 0.06917370575869297,
+    "cost_gain": 0.07293846647382085,
+    "time_gain": 0.008891166166034803,
+    "beats_all": false,
+    "mix": [
+     1.4278313316479998,
+     8955.572397300199
+    ]
+   },
+   {
+    "a": "crusoe/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.788452969038505,
+    "time_ratio": 1.284247179616674,
+    "agent": "crusoe/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.06842633149132937,
+    "cost_gain": 0.05717961168263086,
+    "time_gain": 0.01745086506785065,
+    "beats_all": false,
+    "mix": [
+     3.0639650424399996,
+     4405.442703362349
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.100624917111687,
+    "time_ratio": 1.2856525347054144,
+    "agent": "cohere/fp8",
+    "compaction": "makora/fp8",
+    "advantage": 0.06703369647814328,
+    "cost_gain": 0.05990115623240577,
+    "time_gain": 0.017142212742214058,
+    "beats_all": false,
+    "mix": [
+     0.88123613,
+     7731.18849043912
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "all_b": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.003703304647556,
+    "time_ratio": 1.1282048181364834,
+    "agent": "deepinfra/fp8",
+    "compaction": "makora/fp8",
+    "advantage": 0.05768751853969656,
+    "cost_gain": 0.03496812084252199,
+    "time_gain": 0.007083506961157449,
+    "beats_all": false,
+    "mix": [
+     0.98974021456,
+     7324.6100401593085
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "all_b": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.716250627772732,
+    "time_ratio": 1.8972739633345193,
+    "agent": "deepinfra/fp8",
+    "compaction": "doubleword/fp8",
+    "advantage": 0.045180385494402064,
+    "cost_gain": 0.022240030870465555,
+    "time_gain": 0.02989383497191178,
+    "beats_all": false,
+    "mix": [
+     0.87837801456,
+     5506.437705205693
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "inference-net/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     0.848664467,
+     5501.53625
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.869199537600713,
+    "time_ratio": 1.9039179093564707,
+    "agent": "tenstorrent/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.03782527188593132,
+    "cost_gain": 0.0214406102457243,
+    "time_gain": 0.025184092116081525,
+    "beats_all": false,
+    "mix": [
+     0.6873897985999999,
+     7345.69363372093
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.0,
+    "time_ratio": 1.515635323751175,
+    "agent": "pareto-inference/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.033769705906572245,
+    "cost_gain": 0.0360202378865242,
+    "time_gain": 0.014325269865201329,
+    "beats_all": false,
+    "mix": [
+     1.4335822859999998,
+     7552.173320910973
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "morph/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.670820621063159,
+    "time_ratio": 1.2642003627921947,
+    "agent": "cohere/fp8",
+    "compaction": "morph/fp8",
+    "advantage": 0.033610145058091456,
+    "cost_gain": 0.015919999058968792,
+    "time_gain": 0.008158850790218497,
+    "beats_all": false,
+    "mix": [
+     0.5614153,
+     7802.155182669429
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "morph/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.460947347751131,
+    "time_ratio": 1.4662954863381088,
+    "agent": "tenstorrent/fp8",
+    "compaction": "morph/fp8",
+    "advantage": 0.03215734555597449,
+    "cost_gain": 0.011531258895226548,
+    "time_gain": 0.012921890191631036,
+    "beats_all": false,
+    "mix": [
+     0.5855302836,
+     8274.2992248062
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.855749730416141,
+    "time_ratio": 1.016968965161376,
+    "agent": "morph/fp8",
+    "compaction": "makora/fp8",
+    "advantage": 0.03194608831485346,
+    "cost_gain": 0.018175849579165737,
+    "time_gain": 0.0005454559588142782,
+    "beats_all": false,
+    "mix": [
+     0.983128346,
+     7072.527571335581
+    ]
+   },
+   {
+    "a": "venice/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     2.11604448,
+     8979.507768595042
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.9976812283265424,
+    "time_ratio": 2.2472049558699387,
+    "agent": "morph/fast",
+    "compaction": "venice/fp8",
+    "advantage": 0.03191108555667854,
+    "cost_gain": 0.021865111094319434,
+    "time_gain": 0.02324696528761483,
+    "beats_all": false,
+    "mix": [
+     3.0186341359999993,
+     6689.778317781926
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "doubleword/fp8",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.145313284715915,
+    "time_ratio": 2.3231384868717977,
+    "agent": "doubleword/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.0317454733902271,
+    "cost_gain": 0.024326139540261527,
+    "time_gain": 0.023594958354174134,
+    "beats_all": false,
+    "mix": [
+     0.7222481191999999,
+     7262.228298587021
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "inference-net/us",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.869199537600713,
+    "time_ratio": 1.6940290612885915,
+    "agent": "tenstorrent/fp8",
+    "compaction": "inference-net/us",
+    "advantage": 0.02848394375326968,
+    "cost_gain": 0.016189890570121546,
+    "time_gain": 0.015579544207434348,
+    "beats_all": false,
+    "mix": [
+     0.6873897985999999,
+     7814.639068118093
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 8.018614919008009,
+    "time_ratio": 2.381774374593742,
+    "agent": "pareto-inference/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.02441767499468006,
+    "cost_gain": 0.03368312261111661,
+    "time_gain": 0.021286606120018425,
+    "beats_all": false,
+    "mix": [
+     2.6421304859999997,
+     6226.343549923195
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.1653309648576817,
+    "time_ratio": 1.2009350337906217,
+    "agent": "deepinfra/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.02204192580614417,
+    "cost_gain": 0.0033915694219155412,
+    "time_gain": 0.0040715608960474325,
+    "beats_all": false,
+    "mix": [
+     0.57624096456,
+     8585.618296066252
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "inference-net/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     0.848664467,
+     5501.53625
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.137720525734515,
+    "time_ratio": 1.641506595472121,
+    "agent": "cohere/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.02170176349357933,
+    "cost_gain": 0.014729972609049291,
+    "time_gain": 0.011043077627208353,
+    "beats_all": false,
+    "mix": [
+     0.663274815,
+     6873.549591584158
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "crusoe/fp8",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.0845851269101274,
+    "time_ratio": 1.8909390750359265,
+    "agent": "crusoe/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.02035923434746012,
+    "cost_gain": 0.022489020621802802,
+    "time_gain": 0.01215002903879503,
+    "beats_all": false,
+    "mix": [
+     0.91904858964,
+     7702.409020465209
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "inference-net/fp8",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     0.848664467,
+     5501.53625
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.2794434655554243,
+    "time_ratio": 1.298454456892089,
+    "agent": "morph/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.016016037005634587,
+    "cost_gain": 0.003973498546012144,
+    "time_gain": 0.004221864510858153,
+    "beats_all": false,
+    "mix": [
+     0.7651670309999999,
+     6214.88867248062
+    ]
+   },
+   {
+    "a": "mistral/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     2.1135911679999997,
+     8546.37769105691
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.0,
+    "time_ratio": 2.138810143830892,
+    "agent": "morph/fast",
+    "compaction": "mistral/fp8",
+    "advantage": 0.011671673788416548,
+    "cost_gain": 0.008193383236376417,
+    "time_gain": 0.008187796832674898,
+    "beats_all": false,
+    "mix": [
+     3.0186341359999993,
+     6544.725215316024
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.875650049702267,
+    "time_ratio": 1.854607440371924,
+    "agent": "pareto-inference/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.011413901851636377,
+    "cost_gain": 0.010389988800935113,
+    "time_gain": 0.007385978041886676,
+    "beats_all": false,
+    "mix": [
+     1.094125147,
+     6952.5678518518525
+    ]
+   },
+   {
+    "a": "parasail/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.004653729752002,
+    "time_ratio": 1.571469295594725,
+    "agent": "parasail/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.010136541198915938,
+    "cost_gain": 0.006677288538291193,
+    "time_gain": 0.004867562111410373,
+    "beats_all": false,
+    "mix": [
+     3.3172327439999996,
+     4953.535496092967
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.0,
+    "time_ratio": 2.278502771267208,
+    "agent": "pareto-inference/fp8",
+    "compaction": "doubleword/fp8",
+    "advantage": 0.0034683019929425685,
+    "cost_gain": 0.0024546799995528445,
+    "time_gain": 0.002975004993600039,
+    "beats_all": false,
+    "mix": [
+     0.8293081859999999,
+     6438.0472186632505
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "morph/fast",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 8.601220555384558,
+    "time_ratio": 2.4284331739418508,
+    "agent": "deepinfra/fp8/flex",
+    "compaction": "morph/fast",
+    "advantage": 0.003459091489028787,
+    "cost_gain": 0.005405828728753059,
+    "time_gain": 0.003217695774240581,
+    "beats_all": false,
+    "mix": [
+     2.6363795316479997,
+     6406.7033432744975
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "parasail/fp8",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.29062656943183,
+    "time_ratio": 1.5453265175141755,
+    "agent": "parasail/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.00336693118007525,
+    "cost_gain": 0.004802569131586165,
+    "time_gain": 0.0013962291491146361,
+    "beats_all": false,
+    "mix": [
+     1.1723162911999998,
+     8250.501813195828
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "inference-net/us",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.137720525734515,
+    "time_ratio": 1.460546099892812,
+    "agent": "cohere/fp8",
+    "compaction": "inference-net/us",
+    "advantage": 0.0033366391872265977,
+    "cost_gain": 0.0023467465573956403,
+    "time_gain": 0.0013100543173587553,
+    "beats_all": false,
+    "mix": [
+     0.663274815,
+     7342.495025981321
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "tenstorrent/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.1436556037663443,
+    "time_ratio": 0.8621729893947764,
+    "agent": "cohere/fp8",
+    "compaction": "tenstorrent/fp8",
+    "advantage": null,
+    "cost_gain": -0.08291181464353281,
+    "time_gain": -0.10757855878981903,
+    "beats_all": false,
+    "mix": [
+     0.42991063,
+     10002.329353212066
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "pareto-inference/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.3279035494271272,
+    "time_ratio": 0.9488906034766665,
+    "agent": "cohere/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": null,
+    "cost_gain": null,
+    "time_gain": 0.004275508137097983,
+    "beats_all": false,
+    "mix": [
+     0.46773687999999997,
+     8992.196746346064
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "deepinfra/fp8/flex",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.2379576995934836,
+    "time_ratio": 0.93065905535502,
+    "agent": "cohere/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": null,
+    "cost_gain": null,
+    "time_gain": 0.003602029365810555,
+    "beats_all": false,
+    "mix": [
+     0.4377797772,
+     8998.278803848309
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     2.11604448,
+     8979.507768595042
+    ],
+    "trade_off": false,
+    "cost_ratio": 3.190140966230209,
+    "time_ratio": 0.795532945419299,
+    "agent": "morph/fp8",
+    "compaction": "venice/fp8",
+    "advantage": null,
+    "cost_gain": -1.225272909466022,
+    "time_gain": -0.08302371902116823,
+    "beats_all": false,
+    "mix": [
+     1.4760402459999997,
+     7736.573724133513
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     2.1135911679999997,
+     8546.37769105691
+    ],
+    "trade_off": false,
+    "cost_ratio": 3.186442361976794,
+    "time_ratio": 0.8358505230866379,
+    "agent": "morph/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": null,
+    "cost_gain": -1.225272909466022,
+    "time_gain": -0.06271809587456367,
+    "beats_all": false,
+    "mix": [
+     1.4760402459999997,
+     7591.5206216676115
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "inference-net/fp8",
+    "all_a": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "all_b": [
+     0.848664467,
+     5501.53625
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.0,
+    "time_ratio": 1.12389920153331,
+    "agent": "inference-net/us",
+    "compaction": "inference-net/fp8",
+    "advantage": null,
+    "cost_gain": 0.0,
+    "time_gain": -0.03866020408106863,
+    "beats_all": false,
+    "mix": [
+     0.848664467,
+     5714.226764184397
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "makora/fp8",
+    "all_a": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "all_b": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.4504351152479675,
+    "time_ratio": 0.8802546765211775,
+    "agent": "inference-net/us",
+    "compaction": "makora/fp8",
+    "advantage": null,
+    "cost_gain": -0.2568286095098171,
+    "time_gain": -0.06286311491485952,
+    "beats_all": false,
+    "mix": [
+     1.066625782,
+     6571.865663039358
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "venice/fp8",
+    "all_a": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "all_b": [
+     2.11604448,
+     8979.507768595042
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.4933817336316024,
+    "time_ratio": 0.6885869869400421,
+    "agent": "inference-net/us",
+    "compaction": "venice/fp8",
+    "advantage": null,
+    "cost_gain": -0.8376375383229044,
+    "time_gain": -0.17025882240465995,
+    "beats_all": false,
+    "mix": [
+     1.5595376819999998,
+     7235.911815837289
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "mistral/fp8",
+    "all_a": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "all_b": [
+     2.1135911679999997,
+     8546.37769105691
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.4904909421640715,
+    "time_ratio": 0.7234845477343866,
+    "agent": "inference-net/us",
+    "compaction": "mistral/fp8",
+    "advantage": null,
+    "cost_gain": -0.8376375383229044,
+    "time_gain": -0.14679948829470635,
+    "beats_all": false,
+    "mix": [
+     1.5595376819999998,
+     7090.858713371388
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "parasail/fp8",
+    "all_a": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.48470935922901,
+    "time_ratio": 0.9846810840892674,
+    "agent": "inference-net/us",
+    "compaction": "parasail/fp8",
+    "advantage": null,
+    "cost_gain": null,
+    "time_gain": 0.05100177677736961,
+    "beats_all": false,
+    "mix": [
+     1.5595376819999998,
+     5867.819430333466
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     0.848664467,
+     5501.53625
+    ],
+    "all_b": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.4504351152479675,
+    "time_ratio": 0.7832149674279207,
+    "agent": "inference-net/fp8",
+    "compaction": "makora/fp8",
+    "advantage": null,
+    "cost_gain": -0.2568286095098171,
+    "time_gain": -0.15589080211094886,
+    "beats_all": false,
+    "mix": [
+     1.066625782,
+     6359.175148854962
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     0.848664467,
+     5501.53625
+    ],
+    "all_b": [
+     2.11604448,
+     8979.507768595042
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.4933817336316024,
+    "time_ratio": 0.6126768183486727,
+    "agent": "inference-net/fp8",
+    "compaction": "venice/fp8",
+    "advantage": null,
+    "cost_gain": -0.8376375383229044,
+    "time_gain": -0.2765927520068405,
+    "beats_all": false,
+    "mix": [
+     1.5595376819999998,
+     7023.221301652893
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     0.848664467,
+     5501.53625
+    ],
+    "all_b": [
+     2.1135911679999997,
+     8546.37769105691
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.4904909421640715,
+    "time_ratio": 0.6437272548528847,
+    "agent": "inference-net/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": null,
+    "cost_gain": -0.8376375383229044,
+    "time_gain": -0.25022682513216044,
+    "beats_all": false,
+    "mix": [
+     1.5595376819999998,
+     6878.168199186992
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     0.848664467,
+     5501.53625
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.48470935922901,
+    "time_ratio": 0.8761293563923611,
+    "agent": "inference-net/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": null,
+    "cost_gain": -0.8376375383229044,
+    "time_gain": -0.027918141255375506,
+    "beats_all": false,
+    "mix": [
+     1.5595376819999998,
+     5655.128916149069
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "all_b": [
+     2.11604448,
+     8979.507768595042
+    ],
+    "trade_off": false,
+    "cost_ratio": 3.4444817054580024,
+    "time_ratio": 0.8825481728107004,
+    "agent": "deepinfra/fp8",
+    "compaction": "venice/fp8",
+    "advantage": null,
+    "cost_gain": -1.4134502523125327,
+    "time_gain": -0.008051639305121094,
+    "beats_all": false,
+    "mix": [
+     1.4826521145599998,
+     7988.65619295724
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "all_b": [
+     2.1135911679999997,
+     8546.37769105691
+    ],
+    "trade_off": false,
+    "cost_ratio": 3.440488222153823,
+    "time_ratio": 0.92727567870137,
+    "agent": "deepinfra/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": null,
+    "cost_gain": null,
+    "time_gain": 0.010251941947499676,
+    "beats_all": false,
+    "mix": [
+     1.4826521145599998,
+     7843.603090491339
+    ]
+   },
+   {
+    "a": "doubleword/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "all_b": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.1674887526467308,
+    "time_ratio": 0.594645180369011,
+    "agent": "doubleword/fp8",
+    "compaction": "makora/fp8",
+    "advantage": null,
+    "cost_gain": -0.1056224368095906,
+    "time_gain": -0.4352854409650264,
+    "beats_all": false,
+    "mix": [
+     1.1657044719999998,
+     5995.137985177831
+    ]
+   },
+   {
+    "a": "doubleword/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "all_b": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.4378250248511335,
+    "time_ratio": 0.8139588258391579,
+    "agent": "doubleword/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": null,
+    "cost_gain": -0.2511679252864105,
+    "time_gain": -0.12318047986843816,
+    "beats_all": false,
+    "mix": [
+     1.319159233,
+     4691.486283412817
+    ]
+   },
+   {
+    "a": "doubleword/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "all_b": [
+     2.11604448,
+     8979.507768595042
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.0069805946280037,
+    "time_ratio": 0.46516643872537733,
+    "agent": "doubleword/fp8",
+    "compaction": "venice/fp8",
+    "advantage": null,
+    "cost_gain": -0.5731289696407051,
+    "time_gain": -0.5942635625021968,
+    "beats_all": false,
+    "mix": [
+     1.6586163719999998,
+     6659.1841379757625
+    ]
+   },
+   {
+    "a": "doubleword/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "all_b": [
+     2.1135911679999997,
+     8546.37769105691
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.004653729752002,
+    "time_ratio": 0.488741055125035,
+    "agent": "doubleword/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": null,
+    "cost_gain": -0.5731289696407051,
+    "time_gain": -0.5595366543558216,
+    "beats_all": false,
+    "mix": [
+     1.6586163719999998,
+     6514.131035509861
+    ]
+   },
+   {
+    "a": "doubleword/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": false,
+    "cost_ratio": 2.0,
+    "time_ratio": 0.6651891509037938,
+    "agent": "doubleword/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": null,
+    "cost_gain": -0.5731289696407051,
+    "time_gain": -0.2667309706480152,
+    "beats_all": false,
+    "mix": [
+     1.6586163719999998,
+     5291.091752471938
+    ]
+   },
+   {
+    "a": "makora/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "all_b": [
+     2.11604448,
+     8979.507768595042
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.7190577554414295,
+    "time_ratio": 0.7822588227095614,
+    "agent": "makora/fp8",
+    "compaction": "venice/fp8",
+    "advantage": null,
+    "cost_gain": -0.4004377187970878,
+    "time_gain": -0.09453557375619726,
+    "beats_all": false,
+    "mix": [
+     1.7238446439999997,
+     7688.345328370449
+    ]
+   },
+   {
+    "a": "makora/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "all_b": [
+     2.1135911679999997,
+     8546.37769105691
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.717064704227252,
+    "time_ratio": 0.8219036683720258,
+    "agent": "makora/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": null,
+    "cost_gain": -0.4004377187970878,
+    "time_gain": -0.07388538519783783,
+    "beats_all": false,
+    "mix": [
+     1.7238446439999997,
+     7543.292225904548
+    ]
+   },
+   {
+    "a": "crusoe/fp8",
+    "b": "venice/fp8",
+    "all_a": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "all_b": [
+     2.11604448,
+     8979.507768595042
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.3958448072190135,
+    "time_ratio": 0.5714864486490577,
+    "agent": "crusoe/fp8",
+    "compaction": "venice/fp8",
+    "advantage": null,
+    "cost_gain": -0.22392227064460046,
+    "time_gain": -0.38344223281326517,
+    "beats_all": false,
+    "mix": [
+     1.85541684244,
+     7099.364859853951
+    ]
+   },
+   {
+    "a": "crusoe/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "all_b": [
+     2.1135911679999997,
+     8546.37769105691
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.3942264845192525,
+    "time_ratio": 0.6004493588740968,
+    "agent": "crusoe/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": null,
+    "cost_gain": -0.22392227064460046,
+    "time_gain": -0.3551759594334172,
+    "beats_all": false,
+    "mix": [
+     1.85541684244,
+     6954.31175738805
+    ]
+   },
+   {
+    "a": "crusoe/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.3909898391197302,
+    "time_ratio": 0.817227026462931,
+    "agent": "crusoe/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": null,
+    "cost_gain": -0.22392227064460046,
+    "time_gain": -0.1168441889235794,
+    "beats_all": false,
+    "mix": [
+     1.85541684244,
+     5731.272474350127
+    ]
+   },
+   {
+    "a": "venice/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     2.11604448,
+     8979.507768595042
+    ],
+    "all_b": [
+     2.1135911679999997,
+     8546.37769105691
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.0011607315724742,
+    "time_ratio": 0.951764607960699,
+    "agent": "venice/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": null,
+    "cost_gain": -0.0011607315724742051,
+    "time_gain": -0.03370749403851869,
+    "beats_all": false,
+    "mix": [
+     2.11604448,
+     8834.45466612914
+    ]
+   },
+   {
+    "a": "venice/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     2.11604448,
+     8979.507768595042
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.0034902973140019,
+    "time_ratio": 0.6992994971330407,
+    "agent": "venice/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": null,
+    "cost_gain": -0.0034902973140018556,
+    "time_gain": -0.2121313316480693,
+    "beats_all": false,
+    "mix": [
+     2.11604448,
+     7611.415383091217
+    ]
+   },
+   {
+    "a": "mistral/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     2.1135911679999997,
+     8546.37769105691
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": false,
+    "cost_ratio": 1.002326864876001,
+    "time_ratio": 0.7347399675129722,
+    "agent": "mistral/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": null,
+    "cost_gain": -0.002326864876001089,
+    "time_gain": -0.16625456499739188,
+    "beats_all": false,
+    "mix": [
+     2.1135911679999997,
+     7323.338408018986
+    ]
+   }
+  ]
+ },
+ "ranked": {
+  "swebench-32k": [
+   {
+    "a": "tenstorrent/fp8",
+    "b": "mistral/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     13.458604604,
+     59200.63453658536
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.391280976906042,
+    "time_ratio": 1.2747369840933829,
+    "agent": "tenstorrent/fp8",
+    "compaction": "mistral/fp8",
+    "advantage": 0.08787295905256517,
+    "cost_gain": 0.14154802118435172,
+    "time_gain": 0.020045338299595095,
+    "beats_all": false,
+    "mix": [
+     5.5576177128,
+     70135.22354774059
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "makora/fp8",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.6478764812152686,
+    "time_ratio": 1.3428273186839468,
+    "agent": "makora/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.052217848880552475,
+    "cost_gain": 0.03684234732804614,
+    "time_gain": 0.016577795937894213,
+    "beats_all": false,
+    "mix": [
+     7.0263463864,
+     53481.846380527146
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.4318828773495897,
+    "time_ratio": 1.2961620558025206,
+    "agent": "deepinfra/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.05173581835460753,
+    "cost_gain": 0.07330658468189089,
+    "time_gain": 0.012549874263642735,
+    "beats_all": false,
+    "mix": [
+     6.198494885680001,
+     53063.703785714286
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.326245763969984,
+    "time_ratio": 1.4202877395759579,
+    "agent": "inference-net/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.048191749617300744,
+    "cost_gain": 0.08165539003445466,
+    "time_gain": 0.01539195293309914,
+    "beats_all": false,
+    "mix": [
+     11.272896391,
+     36436.67308870968
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "inference-net/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.030065426924049,
+    "time_ratio": 1.8920133221631745,
+    "agent": "tenstorrent/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.04021329428973103,
+    "cost_gain": 0.03324745460939915,
+    "time_gain": 0.02102556544640788,
+    "beats_all": false,
+    "mix": [
+     3.7091702827999997,
+     66773.02310465116
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "morph/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.56306909181413,
+    "time_ratio": 1.4752254395410038,
+    "agent": "tenstorrent/fp8",
+    "compaction": "morph/fp8",
+    "advantage": 0.04018181977644128,
+    "cost_gain": 0.019967207719097768,
+    "time_gain": 0.014056099599372818,
+    "beats_all": false,
+    "mix": [
+     3.4357682778000003,
+     69263.25308527131
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "morph/fast",
+    "all_a": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.326245763969984,
+    "time_ratio": 1.600483106284335,
+    "agent": "inference-net/us",
+    "compaction": "morph/fast",
+    "advantage": 0.039783843384262635,
+    "cost_gain": 0.06830368757462801,
+    "time_gain": 0.01645826745737433,
+    "beats_all": false,
+    "mix": [
+     11.272896391,
+     40159.956377716764
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "deepinfra/fp8/flex",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.5407818000209144,
+    "time_ratio": 1.32092586483982,
+    "agent": "morph/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.038284943803148286,
+    "cost_gain": 0.014441003964623667,
+    "time_gain": 0.011616484271232408,
+    "beats_all": false,
+    "mix": [
+     4.4222793044,
+     54122.479837063045
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "inference-net/us",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.030065426924049,
+    "time_ratio": 1.6789951196806552,
+    "agent": "tenstorrent/fp8",
+    "compaction": "inference-net/us",
+    "advantage": 0.03690809420499874,
+    "cost_gain": 0.030855118848417074,
+    "time_gain": 0.01630934258501393,
+    "beats_all": false,
+    "mix": [
+     3.7091702827999997,
+     68110.20032096321
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "all_b": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.6008955095009763,
+    "time_ratio": 1.4270069154514793,
+    "agent": "deepinfra/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.03594027909404271,
+    "cost_gain": 0.01895991529000518,
+    "time_gain": 0.011433993079633109,
+    "beats_all": false,
+    "mix": [
+     4.35004745568,
+     52924.96295652175
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.877556298616813,
+    "time_ratio": 1.4767230310412753,
+    "agent": "cohere/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.03381495263919204,
+    "cost_gain": 0.06396245681927382,
+    "time_gain": 0.01193483051877009,
+    "beats_all": false,
+    "mix": [
+     5.31387356,
+     59046.57906681631
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.2680811551260156,
+    "time_ratio": 1.3258613547535443,
+    "agent": "tenstorrent/fp8",
+    "compaction": "deepinfra/fp8",
+    "advantage": 0.033376057882216065,
+    "cost_gain": 0.008411540903553782,
+    "time_gain": 0.008798217041377177,
+    "beats_all": false,
+    "mix": [
+     3.2455976308,
+     70765.95586552072
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "doubleword/fp8",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.1449267983434934,
+    "time_ratio": 2.2654759015209325,
+    "agent": "doubleword/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.031508273373504925,
+    "cost_gain": 0.01914168732480992,
+    "time_gain": 0.030590528679492968,
+    "beats_all": false,
+    "mix": [
+     5.7801297704,
+     38062.0739698367
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.468966757523099,
+    "time_ratio": 1.326446471994733,
+    "agent": "makora/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.03107296458277331,
+    "cost_gain": 0.02108526064718763,
+    "time_gain": 0.009504768735613789,
+    "beats_all": false,
+    "mix": [
+     7.114527557000001,
+     53560.32885132679
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.3921028910870954,
+    "time_ratio": 1.715066652734256,
+    "agent": "doubleword/fp8",
+    "compaction": "morph/fp8",
+    "advantage": 0.030135088827587864,
+    "cost_gain": 0.0092686230442377,
+    "time_gain": 0.018206125723933764,
+    "beats_all": false,
+    "mix": [
+     6.148418181,
+     35094.64901649459
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "inference-net/fp8",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.2987688372546051,
+    "time_ratio": 1.28252487480954,
+    "agent": "morph/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.029963329182853826,
+    "cost_gain": 0.008402232415747557,
+    "time_gain": 0.006895137058306244,
+    "beats_all": false,
+    "mix": [
+     5.06396972,
+     48664.82490310077
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "morph/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.7518663059480906,
+    "time_ratio": 1.26765193952006,
+    "agent": "cohere/fp8",
+    "compaction": "morph/fp8",
+    "advantage": 0.029379682382804584,
+    "cost_gain": 0.01864410493688351,
+    "time_gain": 0.0065100239878106425,
+    "beats_all": false,
+    "mix": [
+     3.1920241250000005,
+     61398.06821824392
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.351906003366661,
+    "time_ratio": 1.718531179286469,
+    "agent": "tenstorrent/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.028435424288941885,
+    "cost_gain": 0.05062708828844398,
+    "time_gain": 0.01330068235106352,
+    "beats_all": false,
+    "mix": [
+     5.5576177128,
+     66911.7639338437
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "inference-net/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.2752693652017215,
+    "time_ratio": 1.6257951450350356,
+    "agent": "cohere/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.028351063750816113,
+    "cost_gain": 0.027801635800876134,
+    "time_gain": 0.01190457119297439,
+    "beats_all": false,
+    "mix": [
+     3.46542613,
+     58907.83823762377
+    ]
+   },
+   {
+    "a": "venice/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     13.51894374,
+     61715.47743801653
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.9910733949100672,
+    "time_ratio": 2.197595075949441,
+    "agent": "morph/fast",
+    "compaction": "venice/fp8",
+    "advantage": 0.027764014554795824,
+    "cost_gain": 0.015590375878279605,
+    "time_gain": 0.026274761766081456,
+    "beats_all": false,
+    "mix": [
+     23.714600308,
+     35188.60138922954
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "inference-net/us",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.00111938687622,
+    "time_ratio": 1.5033824804540068,
+    "agent": "inference-net/us",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.02403736623487085,
+    "cost_gain": 0.013294746276050873,
+    "time_gain": 0.011117968406879952,
+    "beats_all": false,
+    "mix": [
+     5.5801496454,
+     49067.14697296935
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "all_b": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.6008955095009763,
+    "time_ratio": 1.2663429050564285,
+    "agent": "deepinfra/fp8",
+    "compaction": "inference-net/us",
+    "advantage": 0.02334376655115597,
+    "cost_gain": 0.012458424156373216,
+    "time_gain": 0.005123924758579812,
+    "beats_all": false,
+    "mix": [
+     4.35004745568,
+     54262.1401728338
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "crusoe/fp8",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.1176376716895455,
+    "time_ratio": 1.863408116454233,
+    "agent": "crusoe/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.022345678579303363,
+    "cost_gain": 0.018022519822012528,
+    "time_gain": 0.01625502693328451,
+    "beats_all": false,
+    "mix": [
+     8.09943143132,
+     43142.276344015176
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "inference-net/us",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.2752693652017215,
+    "time_ratio": 1.442749943744269,
+    "agent": "cohere/fp8",
+    "compaction": "inference-net/us",
+    "advantage": 0.021661498778985405,
+    "cost_gain": 0.02157970754656191,
+    "time_gain": 0.007131294640173369,
+    "beats_all": false,
+    "mix": [
+     3.46542613,
+     60245.01545393583
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.6861778135443735,
+    "time_ratio": 1.4996852390905466,
+    "agent": "tenstorrent/fp8",
+    "compaction": "makora/fp8",
+    "advantage": 0.020409907016805146,
+    "cost_gain": 0.02424940319190927,
+    "time_gain": 0.007535751089150833,
+    "beats_all": false,
+    "mix": [
+     4.273857662799999,
+     69069.54987182673
+    ]
+   },
+   {
+    "a": "mistral/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     13.458604604,
+     59200.63453658536
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.0,
+    "time_ratio": 2.1080453129662065,
+    "agent": "morph/fast",
+    "compaction": "mistral/fp8",
+    "advantage": 0.019055862753800334,
+    "cost_gain": 0.010923351999588049,
+    "time_gain": 0.01674359999950792,
+    "beats_all": false,
+    "mix": [
+     23.714600308,
+     34894.92491083137
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 6.925867416537168,
+    "time_ratio": 2.0267604263058416,
+    "agent": "deepinfra/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.018661485945611567,
+    "cost_gain": 0.04459547204145453,
+    "time_gain": 0.011013654030919695,
+    "beats_all": false,
+    "mix": [
+     9.40110378568,
+     49475.42729523142
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "parasail/fp8",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.289853596686987,
+    "time_ratio": 1.5387833095933263,
+    "agent": "parasail/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.01863315632580065,
+    "cost_gain": 0.01755042178126731,
+    "time_gain": 0.008901067794218398,
+    "beats_all": false,
+    "mix": [
+     10.8477884864,
+     49231.55254576351
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "all_b": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.4941101373516363,
+    "time_ratio": 1.5696029973581778,
+    "agent": "deepinfra/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.018350354443613492,
+    "cost_gain": 0.020060675016502327,
+    "time_gain": 0.007427195902149797,
+    "beats_all": false,
+    "mix": [
+     5.30222181518,
+     51502.94795916724
+    ]
+   },
+   {
+    "a": "makora/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.269538564993067,
+    "time_ratio": 1.7918448848721968,
+    "agent": "makora/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.018282827246022648,
+    "cost_gain": 0.026301713093258572,
+    "time_gain": 0.009093410930416157,
+    "beats_all": false,
+    "mix": [
+     12.719093132000001,
+     44574.65578527456
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 8.782561953812085,
+    "time_ratio": 2.687203324582734,
+    "agent": "tenstorrent/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.017475792816848273,
+    "cost_gain": 0.0460364102370161,
+    "time_gain": 0.013108969994093833,
+    "beats_all": false,
+    "mix": [
+     8.7602266128,
+     63323.487443360835
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.1627340639843684,
+    "time_ratio": 2.0810759565025374,
+    "agent": "tenstorrent/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.01714338351646927,
+    "cost_gain": 0.023799499545822278,
+    "time_gain": 0.010388073165871314,
+    "beats_all": false,
+    "mix": [
+     4.6613446423,
+     65351.00810729666
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 5.618793180548957,
+    "time_ratio": 1.82155435539318,
+    "agent": "morph/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.016810629510822406,
+    "cost_gain": 0.035578329527301,
+    "time_gain": 0.008572984393688254,
+    "beats_all": false,
+    "mix": [
+     10.11502605,
+     45215.28924181045
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 9.843374453094624,
+    "time_ratio": 2.3090969115553777,
+    "agent": "cohere/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.016280701840227063,
+    "cost_gain": 0.04451115160375674,
+    "time_gain": 0.010738397742665828,
+    "beats_all": false,
+    "mix": [
+     8.51648246,
+     55458.302576333444
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.544748770470442,
+    "time_ratio": 1.7882554773254236,
+    "agent": "cohere/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.015658188874360934,
+    "cost_gain": 0.02479228583269588,
+    "time_gain": 0.007902451658589715,
+    "beats_all": false,
+    "mix": [
+     4.4176004895,
+     57485.82324026927
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     8.232724182,
+     50320.71821374046
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.0106310898080806,
+    "time_ratio": 1.288670091395815,
+    "agent": "cohere/fp8",
+    "compaction": "makora/fp8",
+    "advantage": 0.015116520740406869,
+    "cost_gain": 0.020531544979110583,
+    "time_gain": 0.0036067223212504773,
+    "beats_all": false,
+    "mix": [
+     4.03011351,
+     61204.36500479934
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.0,
+    "time_ratio": 2.2378398734892024,
+    "agent": "doubleword/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.014936963242118462,
+    "cost_gain": 0.008514340627588934,
+    "time_gain": 0.014617139358434561,
+    "beats_all": false,
+    "mix": [
+     5.868310941000001,
+     38140.55644063634
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "inference-net/fp8",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.865909259394461,
+    "time_ratio": 1.6734540893876542,
+    "agent": "pareto-inference/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.01439819713131274,
+    "cost_gain": 0.010870850290636724,
+    "time_gain": 0.006365753641181415,
+    "beats_all": false,
+    "mix": [
+     3.8879908280000004,
+     61211.60173809524
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "morph/fast",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 8.657334270671459,
+    "time_ratio": 2.4061382622504777,
+    "agent": "morph/fast",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.013548182952092147,
+    "cost_gain": 0.015037526743867602,
+    "time_gain": 0.014661077327750682,
+    "beats_all": false,
+    "mix": [
+     21.224462462400002,
+     36990.3794017042
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.023412836033777,
+    "time_ratio": 1.410683344201301,
+    "agent": "morph/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.012721488373778622,
+    "cost_gain": 0.010500227468790313,
+    "time_gain": 0.004143794611164542,
+    "beats_all": false,
+    "mix": [
+     6.0161440795,
+     47242.80990574628
+    ]
+   },
+   {
+    "a": "crusoe/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.7768891649233183,
+    "time_ratio": 1.2912567252465192,
+    "agent": "crusoe/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.009904575149590894,
+    "cost_gain": 0.012363093252508284,
+    "time_gain": 0.0024740383300519975,
+    "beats_all": false,
+    "mix": [
+     13.79217817692,
+     34235.08574876259
+    ]
+   },
+   {
+    "a": "parasail/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.0180955073519145,
+    "time_ratio": 1.563662828450081,
+    "agent": "morph/fast",
+    "compaction": "parasail/fp8",
+    "advantage": 0.009161624539706592,
+    "cost_gain": 0.005322707039193464,
+    "time_gain": 0.0046347750199629,
+    "beats_all": false,
+    "mix": [
+     23.714600308,
+     31671.465296934482
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "inference-net/fp8",
+    "all_a": [
+     3.109179842944,
+     67572.03511320754
+    ],
+    "all_b": [
+     6.221840061,
+     39886.208750000005
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.00111938687622,
+    "time_ratio": 1.6941202794363737,
+    "agent": "inference-net/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.009026862237417221,
+    "cost_gain": 0.005080790025420057,
+    "time_gain": 0.005689676592999571,
+    "beats_all": false,
+    "mix": [
+     5.5801496454,
+     45343.86368396226
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     9.69329620642,
+     36262.60641269841
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.906987477705316,
+    "time_ratio": 1.8406768223776508,
+    "agent": "crusoe/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.008539433568363286,
+    "cost_gain": 0.006777941657103659,
+    "time_gain": 0.006135637745845912,
+    "beats_all": false,
+    "mix": [
+     8.18761260192,
+     43220.75881481481
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     3.88647480368,
+     56917.89571739131
+    ],
+    "all_b": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.7159414386747949,
+    "time_ratio": 1.9082764178554075,
+    "agent": "doubleword/fp8",
+    "compaction": "deepinfra/fp8",
+    "advantage": 0.005508193090037361,
+    "cost_gain": 0.00275908354037524,
+    "time_gain": 0.004116308860237283,
+    "beats_all": false,
+    "mix": [
+     5.958247534000001,
+     36597.351796744006
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     26.917209208,
+     28083.188806451613
+    ],
+    "trade_off": true,
+    "cost_ratio": 8.072382029407658,
+    "time_ratio": 2.376786325900534,
+    "agent": "morph/fast",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.005254711103859111,
+    "cost_gain": 0.0062189995343944204,
+    "time_gain": 0.005806299354551792,
+    "beats_all": false,
+    "mix": [
+     21.312643633,
+     37068.86187250384
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     3.0648470628,
+     75465.23832558139
+    ],
+    "all_b": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.1759530016833306,
+    "time_ratio": 2.530109956622011,
+    "agent": "tenstorrent/fp8",
+    "compaction": "doubleword/fp8",
+    "advantage": 0.00397190816891671,
+    "cost_gain": 0.003769311513107221,
+    "time_gain": 0.0030703551993662703,
+    "beats_all": false,
+    "mix": [
+     3.9563132628,
+     63995.465201063715
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     13.337926332,
+     43912.63844099379
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.0,
+    "time_ratio": 1.520012040099738,
+    "agent": "parasail/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.003748918123037681,
+    "cost_gain": 0.0037481360394627794,
+    "time_gain": 0.0019116716322753469,
+    "beats_all": false,
+    "mix": [
+     10.935969657000001,
+     49310.035016563146
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "pareto-inference/fp8",
+    "all_a": [
+     4.790567715,
+     51155.054883720935
+    ],
+    "all_b": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.4366754158797823,
+    "time_ratio": 1.304812189031553,
+    "agent": "pareto-inference/fp8",
+    "compaction": "morph/fp8",
+    "advantage": 0.0029721168878635573,
+    "cost_gain": 0.0012593021322762077,
+    "time_gain": 0.0008173932985165999,
+    "beats_all": false,
+    "mix": [
+     3.614588823,
+     63701.83171871539
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "inference-net/us",
+    "all_a": [
+     3.334481583,
+     66747.73914285714
+    ],
+    "all_b": [
+     6.221840061,
+     44946.669255319146
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.865909259394461,
+    "time_ratio": 1.4850430576667921,
+    "agent": "pareto-inference/fp8",
+    "compaction": "inference-net/us",
+    "advantage": 0.0009024911502368282,
+    "cost_gain": 0.0009638206942796934,
+    "time_gain": 0.00038443687697764517,
+    "beats_all": false,
+    "mix": [
+     3.8879908280000004,
+     62548.778954407295
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     2.7345509750000003,
+     64846.80453960397
+    ],
+    "all_b": [
+     6.668963166,
+     29826.861132286995
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.4387781493084066,
+    "time_ratio": 2.174107568744757,
+    "agent": "cohere/fp8",
+    "compaction": "doubleword/fp8",
+    "advantage": 0.0003212253551445332,
+    "cost_gain": 0.00044437344369929743,
+    "time_gain": 0.000250573195690329,
+    "beats_all": false,
+    "mix": [
+     3.7125691100000004,
+     56130.280334036324
+    ]
+   }
+  ],
+  "exercism-6k": [
+   {
+    "a": "morph/fp8",
+    "b": "deepinfra/fp8/flex",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.3496588951398079,
+    "time_ratio": 1.3583925880460466,
+    "agent": "morph/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.2522581063515123,
+    "cost_gain": 0.07440821886444549,
+    "time_gain": 0.0718846662133874,
+    "beats_all": false,
+    "mix": [
+     0.5396719932,
+     8339.61788474477
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.432501255545464,
+    "time_ratio": 1.2620460567023644,
+    "agent": "deepinfra/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.21157668204695512,
+    "cost_gain": 0.17600816262116625,
+    "time_gain": 0.04997383594439908,
+    "beats_all": false,
+    "mix": [
+     1.4826521145599998,
+     6620.563807453416
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     0.848664467,
+     5501.53625
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.980981884328143,
+    "time_ratio": 1.3768103825397635,
+    "agent": "inference-net/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.21041799193328448,
+    "cost_gain": 0.2046941207492725,
+    "time_gain": 0.06822851191744939,
+    "beats_all": false,
+    "mix": [
+     2.768085882,
+     4329.299145161291
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "pareto-inference/fp8",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.2582394420016199,
+    "time_ratio": 1.332293056923797,
+    "agent": "morph/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.18678440002999275,
+    "cost_gain": 0.042806178935566375,
+    "time_gain": 0.05061330700186617,
+    "beats_all": false,
+    "mix": [
+     0.5696290959999999,
+     8333.535827242526
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "morph/fast",
+    "all_a": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.980981884328143,
+    "time_ratio": 1.5473960895992112,
+    "agent": "inference-net/us",
+    "compaction": "morph/fast",
+    "advantage": 0.18219269336077637,
+    "cost_gain": 0.18206624184602127,
+    "time_gain": 0.08071342930960679,
+    "beats_all": false,
+    "mix": [
+     2.768085882,
+     4541.989659345687
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.3530709064824442,
+    "time_ratio": 1.3217254344163503,
+    "agent": "tenstorrent/fp8",
+    "compaction": "deepinfra/fp8",
+    "advantage": 0.18178646380793945,
+    "cost_gain": 0.05216313329822586,
+    "time_gain": 0.0500317132682504,
+    "beats_all": false,
+    "mix": [
+     0.5299397476000001,
+     8803.570666329626
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "inference-net/us",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.7268122541153808,
+    "time_ratio": 1.5693675266885518,
+    "agent": "inference-net/us",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.16095599683803435,
+    "cost_gain": 0.08462410919905161,
+    "time_gain": 0.06749769709321796,
+    "beats_all": false,
+    "mix": [
+     0.6231694292000001,
+     7838.9559764485475
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": true,
+    "cost_ratio": 5.311614197708509,
+    "time_ratio": 1.4381721170048054,
+    "agent": "cohere/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.15735321374086864,
+    "cost_gain": 0.16412362677206793,
+    "time_gain": 0.05816395734138957,
+    "beats_all": false,
+    "mix": [
+     1.3741480299999997,
+     7027.142257733227
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.64441758534303,
+    "time_ratio": 1.6680783725483743,
+    "agent": "tenstorrent/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.13855011574572718,
+    "cost_gain": 0.14111931621785667,
+    "time_gain": 0.07200421787166289,
+    "beats_all": false,
+    "mix": [
+     1.3982630135999998,
+     7499.286299869998
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.285455338395412,
+    "time_ratio": 1.3920416613549924,
+    "agent": "morph/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.12820570558684719,
+    "cost_gain": 0.08788427364704132,
+    "time_gain": 0.042816866939374254,
+    "beats_all": false,
+    "mix": [
+     1.1365831069999999,
+     5768.875869570567
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "makora/fp8",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.504629130809445,
+    "time_ratio": 1.3814431045480715,
+    "agent": "makora/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.12678914864340762,
+    "cost_gain": 0.10669697118855226,
+    "time_gain": 0.0394503099683029,
+    "beats_all": false,
+    "mix": [
+     0.7874763912,
+     8291.389488981707
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "inference-net/fp8",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     0.848664467,
+     5501.53625
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.7268122541153808,
+    "time_ratio": 1.7638109101575687,
+    "agent": "inference-net/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.12565157700416296,
+    "cost_gain": 0.06725010061899661,
+    "time_gain": 0.0648566689488339,
+    "beats_all": false,
+    "mix": [
+     0.6231694292000001,
+     7626.265462264151
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "inference-net/us",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.609846232173076,
+    "time_ratio": 1.5392144200200493,
+    "agent": "inference-net/us",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.11341440152777271,
+    "cost_gain": 0.05300887945366728,
+    "time_gain": 0.04616094203588683,
+    "beats_all": false,
+    "mix": [
+     0.6531265319999999,
+     7832.873918946301
+    ]
+   },
+   {
+    "a": "inference-net/us",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "all_b": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.3814498032923046,
+    "time_ratio": 1.2816800049222354,
+    "agent": "inference-net/us",
+    "compaction": "deepinfra/fp8",
+    "advantage": 0.10409520077639484,
+    "cost_gain": 0.03418374357002263,
+    "time_gain": 0.024678414508844115,
+    "beats_all": false,
+    "mix": [
+     0.691214416,
+     7172.103796793093
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.5895225767349814,
+    "time_ratio": 1.7102113978798068,
+    "agent": "morph/fp8",
+    "compaction": "doubleword/fp8",
+    "advantage": 0.10372318095271582,
+    "cost_gain": 0.04453162922493159,
+    "time_gain": 0.055368708151610324,
+    "beats_all": false,
+    "mix": [
+     0.8717661459999999,
+     5254.355236381965
+    ]
+   },
+   {
+    "a": "makora/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.434129408454504,
+    "time_ratio": 1.75789590316591,
+    "agent": "makora/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.10240722380617395,
+    "cost_gain": 0.09491760050021125,
+    "time_gain": 0.05866088746687925,
+    "beats_all": false,
+    "mix": [
+     2.9323928439999998,
+     4994.423171878847
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 6.372884723953588,
+    "time_ratio": 1.7877255775040581,
+    "agent": "morph/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.10027640890946843,
+    "cost_gain": 0.11754855779937023,
+    "time_gain": 0.05899322006916241,
+    "beats_all": false,
+    "mix": [
+     2.684588446,
+     5042.65156764191
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.338929915032441,
+    "time_ratio": 2.0411444048394274,
+    "agent": "tenstorrent/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.09957689421768112,
+    "cost_gain": 0.09114633411668371,
+    "time_gain": 0.07159345674755346,
+    "beats_all": false,
+    "mix": [
+     1.0588058746,
+     6899.6808308108775
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.818585907909935,
+    "time_ratio": 1.759819573306831,
+    "agent": "cohere/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.09775438796077995,
+    "cost_gain": 0.09591616805338388,
+    "time_gain": 0.05619626123602062,
+    "beats_all": false,
+    "mix": [
+     1.034690891,
+     6427.536788674106
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "all_b": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.4676681015281017,
+    "time_ratio": 1.544302887490971,
+    "agent": "deepinfra/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.09505446770730708,
+    "cost_gain": 0.06999938142076734,
+    "time_gain": 0.04226244330791995,
+    "beats_all": false,
+    "mix": [
+     1.14319497556,
+     6020.958338394295
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 6.880976444307646,
+    "time_ratio": 1.983266627734165,
+    "agent": "deepinfra/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.09455566671441851,
+    "cost_gain": 0.11273287454849767,
+    "time_gain": 0.06579600633095561,
+    "beats_all": false,
+    "mix": [
+     2.6912003145599996,
+     5294.7340364656375
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 9.310449034983693,
+    "time_ratio": 2.621333945105389,
+    "agent": "tenstorrent/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.09332591190588968,
+    "cost_gain": 0.1191424828813471,
+    "time_gain": 0.08924875301882818,
+    "beats_all": false,
+    "mix": [
+     2.6068112136,
+     6173.4565288822205
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 10.647947212440052,
+    "time_ratio": 2.260043323653516,
+    "agent": "cohere/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.09062528457454655,
+    "cost_gain": 0.11873340541595012,
+    "time_gain": 0.07421698521396713,
+    "beats_all": false,
+    "mix": [
+     2.58269623,
+     5701.312486745449
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.322208792671515,
+    "time_ratio": 2.507675253395148,
+    "agent": "tenstorrent/fp8",
+    "compaction": "doubleword/fp8",
+    "advantage": 0.08304759115921845,
+    "cost_gain": 0.05917824190567622,
+    "time_gain": 0.07596489610027934,
+    "beats_all": false,
+    "mix": [
+     0.7939889135999999,
+     6385.1601976222755
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.3349775052934616,
+    "time_ratio": 1.3549006913914803,
+    "agent": "makora/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.08172177277272258,
+    "cost_gain": 0.06598376859618837,
+    "time_gain": 0.02412607467103134,
+    "beats_all": false,
+    "mix": [
+     0.8174334939999999,
+     8285.307431479461
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "inference-net/fp8",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     0.848664467,
+     5501.53625
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.609846232173076,
+    "time_ratio": 1.72992185764909,
+    "agent": "inference-net/fp8",
+    "compaction": "pareto-inference/fp8",
+    "advantage": 0.08062559906529221,
+    "cost_gain": 0.03821394779695553,
+    "time_gain": 0.04089335444983322,
+    "beats_all": false,
+    "mix": [
+     0.6531265319999999,
+     7620.183404761905
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.7111526467413376,
+    "time_ratio": 1.491177003362063,
+    "agent": "tenstorrent/fp8",
+    "compaction": "makora/fp8",
+    "advantage": 0.07734252425598331,
+    "cost_gain": 0.06241369311222511,
+    "time_gain": 0.0316720845348849,
+    "beats_all": false,
+    "mix": [
+     0.9053511136,
+     8203.332532575892
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.6558070988542544,
+    "time_ratio": 2.162049869650998,
+    "agent": "cohere/fp8",
+    "compaction": "doubleword/fp8",
+    "advantage": 0.0750868266020388,
+    "cost_gain": 0.06037380267973702,
+    "time_gain": 0.05823887887301604,
+    "beats_all": false,
+    "mix": [
+     0.7698739299999999,
+     5913.016155485504
+    ]
+   },
+   {
+    "a": "inference-net/fp8",
+    "b": "deepinfra/fp8",
+    "all_a": [
+     0.848664467,
+     5501.53625
+    ],
+    "all_b": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.3814498032923046,
+    "time_ratio": 1.4404791341533092,
+    "agent": "inference-net/fp8",
+    "compaction": "deepinfra/fp8",
+    "advantage": 0.07029459133085081,
+    "cost_gain": 0.023310592454574786,
+    "time_gain": 0.023925460826207057,
+    "beats_all": false,
+    "mix": [
+     0.691214416,
+     6959.413282608696
+    ]
+   },
+   {
+    "a": "crusoe/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.788452969038505,
+    "time_ratio": 1.284247179616674,
+    "agent": "crusoe/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.06842633149132937,
+    "cost_gain": 0.05717961168263086,
+    "time_gain": 0.01745086506785065,
+    "beats_all": false,
+    "mix": [
+     3.0639650424399996,
+     4405.442703362349
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "makora/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     1.230932744,
+     7024.299175572518
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.100624917111687,
+    "time_ratio": 1.2856525347054144,
+    "agent": "cohere/fp8",
+    "compaction": "makora/fp8",
+    "advantage": 0.06703369647814328,
+    "cost_gain": 0.05990115623240577,
+    "time_gain": 0.017142212742214058,
+    "beats_all": false,
+    "mix": [
+     0.88123613,
+     7731.18849043912
+    ]
+   },
+   {
+    "a": "deepinfra/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     0.61432884856,
+     7924.848173913044
+    ],
+    "all_b": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.716250627772732,
+    "time_ratio": 1.8972739633345193,
+    "agent": "deepinfra/fp8",
+    "compaction": "doubleword/fp8",
+    "advantage": 0.045180385494402064,
+    "cost_gain": 0.022240030870465555,
+    "time_gain": 0.02989383497191178,
+    "beats_all": false,
+    "mix": [
+     0.87837801456,
+     5506.437705205693
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "inference-net/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     0.848664467,
+     5501.53625
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.869199537600713,
+    "time_ratio": 1.9039179093564707,
+    "agent": "tenstorrent/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.03782527188593132,
+    "cost_gain": 0.0214406102457243,
+    "time_gain": 0.025184092116081525,
+    "beats_all": false,
+    "mix": [
+     0.6873897985999999,
+     7345.69363372093
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "parasail/fp8",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.0,
+    "time_ratio": 1.515635323751175,
+    "agent": "pareto-inference/fp8",
+    "compaction": "parasail/fp8",
+    "advantage": 0.033769705906572245,
+    "cost_gain": 0.0360202378865242,
+    "time_gain": 0.014325269865201329,
+    "beats_all": false,
+    "mix": [
+     1.4335822859999998,
+     7552.173320910973
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "morph/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.670820621063159,
+    "time_ratio": 1.2642003627921947,
+    "agent": "cohere/fp8",
+    "compaction": "morph/fp8",
+    "advantage": 0.033610145058091456,
+    "cost_gain": 0.015919999058968792,
+    "time_gain": 0.008158850790218497,
+    "beats_all": false,
+    "mix": [
+     0.5614153,
+     7802.155182669429
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "morph/fp8",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.460947347751131,
+    "time_ratio": 1.4662954863381088,
+    "agent": "tenstorrent/fp8",
+    "compaction": "morph/fp8",
+    "advantage": 0.03215734555597449,
+    "cost_gain": 0.011531258895226548,
+    "time_gain": 0.012921890191631036,
+    "beats_all": false,
+    "mix": [
+     0.5855302836,
+     8274.2992248062
+    ]
+   },
+   {
+    "a": "venice/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     2.11604448,
+     8979.507768595042
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.9976812283265424,
+    "time_ratio": 2.2472049558699387,
+    "agent": "morph/fast",
+    "compaction": "venice/fp8",
+    "advantage": 0.03191108555667854,
+    "cost_gain": 0.021865111094319434,
+    "time_gain": 0.02324696528761483,
+    "beats_all": false,
+    "mix": [
+     3.0186341359999993,
+     6689.778317781926
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "doubleword/fp8",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.145313284715915,
+    "time_ratio": 2.3231384868717977,
+    "agent": "doubleword/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.0317454733902271,
+    "cost_gain": 0.024326139540261527,
+    "time_gain": 0.023594958354174134,
+    "beats_all": false,
+    "mix": [
+     0.7222481191999999,
+     7262.228298587021
+    ]
+   },
+   {
+    "a": "tenstorrent/fp8",
+    "b": "inference-net/us",
+    "all_a": [
+     0.45402561360000004,
+     10474.473395348838
+    ],
+    "all_b": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.869199537600713,
+    "time_ratio": 1.6940290612885915,
+    "agent": "tenstorrent/fp8",
+    "compaction": "inference-net/us",
+    "advantage": 0.02848394375326968,
+    "cost_gain": 0.016189890570121546,
+    "time_gain": 0.015579544207434348,
+    "beats_all": false,
+    "mix": [
+     0.6873897985999999,
+     7814.639068118093
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 8.018614919008009,
+    "time_ratio": 2.381774374593742,
+    "agent": "pareto-inference/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.02441767499468006,
+    "cost_gain": 0.03368312261111661,
+    "time_gain": 0.021286606120018425,
+    "beats_all": false,
+    "mix": [
+     2.6421304859999997,
+     6226.343549923195
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "inference-net/fp8",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     0.848664467,
+     5501.53625
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.137720525734515,
+    "time_ratio": 1.641506595472121,
+    "agent": "cohere/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.02170176349357933,
+    "cost_gain": 0.014729972609049291,
+    "time_gain": 0.011043077627208353,
+    "beats_all": false,
+    "mix": [
+     0.663274815,
+     6873.549591584158
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "crusoe/fp8",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "trade_off": true,
+    "cost_ratio": 3.0845851269101274,
+    "time_ratio": 1.8909390750359265,
+    "agent": "crusoe/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.02035923434746012,
+    "cost_gain": 0.022489020621802802,
+    "time_gain": 0.01215002903879503,
+    "beats_all": false,
+    "mix": [
+     0.91904858964,
+     7702.409020465209
+    ]
+   },
+   {
+    "a": "morph/fp8",
+    "b": "inference-net/fp8",
+    "all_a": [
+     0.6633075159999999,
+     7143.494263565891
+    ],
+    "all_b": [
+     0.848664467,
+     5501.53625
+    ],
+    "trade_off": true,
+    "cost_ratio": 1.2794434655554243,
+    "time_ratio": 1.298454456892089,
+    "agent": "morph/fp8",
+    "compaction": "inference-net/fp8",
+    "advantage": 0.016016037005634587,
+    "cost_gain": 0.003973498546012144,
+    "time_gain": 0.004221864510858153,
+    "beats_all": false,
+    "mix": [
+     0.7651670309999999,
+     6214.88867248062
+    ]
+   },
+   {
+    "a": "mistral/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     2.1135911679999997,
+     8546.37769105691
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.0,
+    "time_ratio": 2.138810143830892,
+    "agent": "morph/fast",
+    "compaction": "mistral/fp8",
+    "advantage": 0.011671673788416548,
+    "cost_gain": 0.008193383236376417,
+    "time_gain": 0.008187796832674898,
+    "beats_all": false,
+    "mix": [
+     3.0186341359999993,
+     6544.725215316024
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "crusoe/fp8",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     1.51595970344,
+     5131.667005291006
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.875650049702267,
+    "time_ratio": 1.854607440371924,
+    "agent": "pareto-inference/fp8",
+    "compaction": "crusoe/fp8",
+    "advantage": 0.011413901851636377,
+    "cost_gain": 0.010389988800935113,
+    "time_gain": 0.007385978041886676,
+    "beats_all": false,
+    "mix": [
+     1.094125147,
+     6952.5678518518525
+    ]
+   },
+   {
+    "a": "parasail/fp8",
+    "b": "morph/fast",
+    "all_a": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.004653729752002,
+    "time_ratio": 1.571469295594725,
+    "agent": "parasail/fp8",
+    "compaction": "morph/fast",
+    "advantage": 0.010136541198915938,
+    "cost_gain": 0.006677288538291193,
+    "time_gain": 0.004867562111410373,
+    "beats_all": false,
+    "mix": [
+     3.3172327439999996,
+     4953.535496092967
+    ]
+   },
+   {
+    "a": "pareto-inference/fp8",
+    "b": "doubleword/fp8",
+    "all_a": [
+     0.5271711359999999,
+     9517.227809523809
+    ],
+    "all_b": [
+     1.0543422719999997,
+     4176.965650224215
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.0,
+    "time_ratio": 2.278502771267208,
+    "agent": "pareto-inference/fp8",
+    "compaction": "doubleword/fp8",
+    "advantage": 0.0034683019929425685,
+    "cost_gain": 0.0024546799995528445,
+    "time_gain": 0.002975004993600039,
+    "beats_all": false,
+    "mix": [
+     0.8293081859999999,
+     6438.0472186632505
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "morph/fast",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     4.227182335999999,
+     3995.8561612903227
+    ],
+    "trade_off": true,
+    "cost_ratio": 8.601220555384558,
+    "time_ratio": 2.4284331739418508,
+    "agent": "deepinfra/fp8/flex",
+    "compaction": "morph/fast",
+    "advantage": 0.003459091489028787,
+    "cost_gain": 0.005405828728753059,
+    "time_gain": 0.003217695774240581,
+    "beats_all": false,
+    "mix": [
+     2.6363795316479997,
+     6406.7033432744975
+    ]
+   },
+   {
+    "a": "deepinfra/fp8/flex",
+    "b": "parasail/fp8",
+    "all_a": [
+     0.491463078848,
+     9703.669660377358
+    ],
+    "all_b": [
+     2.1086845439999995,
+     6279.365267080745
+    ],
+    "trade_off": true,
+    "cost_ratio": 4.29062656943183,
+    "time_ratio": 1.5453265175141755,
+    "agent": "parasail/fp8",
+    "compaction": "deepinfra/fp8/flex",
+    "advantage": 0.00336693118007525,
+    "cost_gain": 0.004802569131586165,
+    "time_gain": 0.0013962291491146361,
+    "beats_all": false,
+    "mix": [
+     1.1723162911999998,
+     8250.501813195828
+    ]
+   },
+   {
+    "a": "cohere/fp8",
+    "b": "inference-net/us",
+    "all_a": [
+     0.39699505,
+     9030.80803960396
+    ],
+    "all_b": [
+     0.848664467,
+     6183.17219858156
+    ],
+    "trade_off": true,
+    "cost_ratio": 2.137720525734515,
+    "time_ratio": 1.460546099892812,
+    "agent": "cohere/fp8",
+    "compaction": "inference-net/us",
+    "advantage": 0.0033366391872265977,
+    "cost_gain": 0.0023467465573956403,
+    "time_gain": 0.0013100543173587553,
+    "beats_all": false,
+    "mix": [
+     0.663274815,
+     7342.495025981321
+    ]
+   }
+  ]
+ }
+}

@@ -10,10 +10,9 @@
  * set, otherwise the session model.
  */
 
-import { uuidv7 } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { convertToLlm, serializeConversation } from "@earendil-works/pi-coding-agent";
-import { envInt, resolveCompactorModel, responseText } from "./_common.ts";
+import { cancelCompaction, compactionSucceeded, summarize } from "./_common.ts";
 
 const LEDGER_INSTRUCTIONS = `Write a STATE LEDGER that will completely replace the conversation for another model.
 
@@ -43,32 +42,25 @@ export default function (pi: ExtensionAPI) {
 		const { messagesToSummarize, turnPrefixMessages, tokensBefore, firstKeptEntryId, previousSummary } =
 			event.preparation;
 		try {
-			const model = resolveCompactorModel(ctx, false);
 			const conversationText = serializeConversation(convertToLlm([...messagesToSummarize, ...turnPrefixMessages]));
 			const previous = previousSummary
 				? `<previous-ledger>\n${previousSummary}\n</previous-ledger>\n\nUpdate the previous ledger with the NEW messages below. Change statuses when something is revised, lifted, handed over, or reverted; do not drop still-valid lines.\n\n`
 				: "";
 			const focus = event.customInstructions ? `\n\nAdditional focus: ${event.customInstructions}` : "";
 			const text = `${previous}<conversation>\n${conversationText}\n</conversation>\n\n${LEDGER_INSTRUCTIONS}${focus}`;
-			const response = await ctx.modelRegistry.complete(
-				model,
-				{ messages: [{ role: "user", content: [{ type: "text", text }], timestamp: Date.now() }] },
-				{ maxTokens: envInt("PI_SUMMARY_MAX_TOKENS", 8192), signal: event.signal, cacheRetention: "none", sessionId: uuidv7() },
-			);
-			const summary = responseText(response);
-			if (!summary) throw new Error("summarizer returned empty text");
+			const { summary, usage, compactorModel } = await summarize(ctx, event.signal, text);
+			compactionSucceeded();
 			return {
 				compaction: {
 					summary,
 					firstKeptEntryId,
 					tokensBefore,
-					usage: response.usage,
-					details: { strategy: "ledger", compactorModel: `${model.provider}/${model.id}` },
+					usage,
+					details: { strategy: "ledger", compactorModel },
 				},
 			};
 		} catch (error) {
-			ctx.ui.notify(`ledger compaction failed: ${error instanceof Error ? error.message : String(error)}`, "error");
-			return { cancel: true };
+			return cancelCompaction(ctx, "ledger", error);
 		}
 	});
 }

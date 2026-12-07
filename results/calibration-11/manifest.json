@@ -1,0 +1,20 @@
+{
+  "created": "2026-12-01T05:52:12.670083+00:00",
+  "task_id": "exercism_parsing",
+  "task_spec_sha256": "c9d3ef88c5ec8f280262227c0e2d9112ffd509bfd56b5d9a7bac7cb2057feaaf",
+  "task_seed_sha256": "c69016f875f791003b5973f666cbe9f1f5f8f08b7d5281b05f424a48d1d94227",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "provider_a": "crusoe/fp8",
+  "provider_b": "deepinfra/fp8/flex",
+  "feasibility_manifest_sha256": "92ae26ad55c07e1aebbf3f105cad3fa1a27d28422ebc45fc0ee7ecebc3b0c2c6",
+  "feasibility_report_sha256": "9eb5d32e45117ae9f3df6a6d002769f6df5b559dcd8440d6090754d1e5d3f4fb",
+  "config": {
+    "context_window": 16384,
+    "reserve_tokens": 10000,
+    "max_output_tokens": 2048,
+    "wall_time_s": 900.0,
+    "max_requests": 40,
+    "repeats": 3,
+    "max_pilot_usd": "0.30"
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "task_id": "config_limit",
+  "policy": "fixed",
+  "task_success": false,
+  "check": {
+    "passed": false,
+    "exit_code": 1,
+    "timed_out": false,
+    "duration_s": 0.067408874980174
+  },
+  "pi_error_type": null,
+  "wall_time_s": 11.950783459004015,
+  "request_limit_reached": false,
+  "compaction_count": 1,
+  "first_post_compaction_count": 1,
+  "request_count": 3,
+  "failed_request_count": 0,
+  "pending_charge_count": 0,
+  "total_cost_usd": "0.001403992",
+  "actual_models": [
+    "deepseek/deepseek-v4.1-flash-20261017"
+  ],
+  "actual_providers": [
+    "DeepInfra"
+  ],
+  "calls": [
+    {
+      "request_id": "9f41ff0d170a4bcf996c89bb0b9d21b9",
+      "kind": "agent",
+      "compaction_id": null,
+      "first_post_compaction": false,
+      "status": "completed",
+      "requested_provider": "deepinfra/fp8/flex",
+      "actual_provider": "DeepInfra",
+      "actual_model": "deepseek/deepseek-v4.1-flash-20261017",
+      "prompt_tokens": 1673,
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "completion_tokens": 90,
+      "cost_usd": 0.000152331,
+      "billing_status": "resolved",
+      "response_time_s": 1.3707038750872016,
+      "first_delta_s": 0.6510933750541881
+    },
+    {
+      "request_id": "949f1731e31f4f2d8cc1513207aa1f60",
+      "kind": "compaction",
+      "compaction_id": "8abbbbc2-09cd-4c71-96bb-4ec135a9e27d",
+      "first_post_compaction": false,
+      "status": "completed",
+      "requested_provider": "deepinfra/fp8/flex",
+      "actual_provider": "DeepInfra",
+      "actual_model": "deepseek/deepseek-v4.1-flash-20261017",
+      "prompt_tokens": 267,
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "completion_tokens": 278,
+      "cost_usd": 8.6318e-05,
+      "billing_status": "resolved",
+      "response_time_s": 6.0434545839671046,
+      "first_delta_s": 3.206191041972488
+    },
+    {
+      "request_id": "4233a71dea75428cac955a21e8995338",
+      "kind": "agent",
+      "compaction_id": "8abbbbc2-09cd-4c71-96bb-4ec135a9e27d",
+      "first_post_compaction": true,
+      "status": "completed",
+      "requested_provider": "deepinfra/fp8/flex",
+      "actual_provider": "DeepInfra",
+      "actual_model": "deepseek/deepseek-v4.1-flash-20261017",
+      "prompt_tokens": 16351,
+      "cached_tokens": 1536,
+      "cache_write_tokens": 0,
+      "completion_tokens": 1,
+      "cost_usd": 0.001165343,
+      "billing_status": "resolved",
+      "response_time_s": 2.3745844579534605,
+      "first_delta_s": 2.3445405829697847
+    }
+  ]
+}

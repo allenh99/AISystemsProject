@@ -1,0 +1,18 @@
+{
+  "source": "https://github.com/exercism/python",
+  "license": "MIT (see EXERCISM_LICENSE)",
+  "commit": "479f11b44b02337b0413e805b948491c2179615a",
+  "exercises": [
+    "pov",
+    "react",
+    "list-ops",
+    "tree-building"
+  ],
+  "selection": "Python exercises from Aider's polyglot benchmark list, test files <= 8.6 KB",
+  "layout": {
+    "seed/<module>.py": "exercises/practice/<ex>/<module>.py (stub)",
+    "seed/<module>_test.py": "exercises/practice/<ex>/<module>_test.py",
+    "seed/docs/<module>.md": ".docs/instructions.md + .docs/instructions.append.md",
+    "solution/<module>.py": ".meta/example.py (reference; never copied into the workspace)"
+  }
+}

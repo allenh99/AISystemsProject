@@ -1,0 +1,6 @@
+{
+  "id": "events_feature",
+  "seed": "seed",
+  "prompt": "Read docs/SPEC.md and each background file it lists, one file per read call. Then implement the stubs in the events package so they match the specification and all tests pass. Do not modify anything under tests/. Run the tests after each change and keep going until they all pass.",
+  "check": ["python3", "-m", "unittest", "discover", "-s", "tests", "-q"]
+}

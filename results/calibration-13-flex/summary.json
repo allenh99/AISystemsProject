@@ -1,0 +1,71 @@
+{
+  "attempts": [
+    {
+      "policy": "fixed-b",
+      "repeat": 0,
+      "provider_tag": "deepinfra/fp8/flex",
+      "task_success": false,
+      "score_pass_fraction": 0.6442307692307693,
+      "score_tests_passed": 134,
+      "score_tests_total": 208,
+      "score_files_fully_passing": 4,
+      "score_files_total": 12,
+      "score_mean_file_fraction": 0.7319359408234088,
+      "compaction_count": 5,
+      "remaining_agent_calls_after_first_compaction": 59,
+      "median_agent_output_tokens": 210,
+      "first_post_cached_tokens": 1536,
+      "first_post_prompt_tokens": 3553,
+      "total_cost_usd": "0.025065787712",
+      "wall_time_s": 2983.8087057499215,
+      "request_count": 96,
+      "pending_charge_count": 0,
+      "failed_request_count": 23,
+      "unbilled_failed_request_count": 23,
+      "pi_error_type": null,
+      "request_limit_reached": false,
+      "actual_models": [],
+      "actual_providers": [
+        "DeepInfra"
+      ],
+      "requested_switches": 0,
+      "first_switch_request_index": null,
+      "first_switch_at_compaction_boundary": false,
+      "first_switch_reason": null,
+      "served_provider_changes": 0,
+      "cost_by_served_provider": {
+        "DeepInfra": "0.025065787712",
+        "deepinfra/fp8/flex": "0"
+      },
+      "compaction_cost_usd": "0.016190738368",
+      "adaptive_decision": null,
+      "tests_unchanged": true,
+      "outside_access_mentions": 0,
+      "spend_used_for_budget_usd": "0.025065787712",
+      "summary_path": "attempts/r00-fixed-b/summary.json"
+    }
+  ],
+  "stop_reason": null,
+  "spent_usd_including_estimates": "0.025065787712",
+  "pending_charges": 0,
+  "by_policy": {
+    "fixed-b": {
+      "attempts": 1,
+      "task_success_rate": 0.0,
+      "tests_unchanged_rate": 1.0,
+      "resolved_cost_attempts": 1,
+      "median_cost_usd": 0.025065787712,
+      "mean_cost_usd": 0.025065787712,
+      "median_wall_time_s": 2983.8087057499215,
+      "median_compactions": 5,
+      "median_requests": 96,
+      "attempts_with_switch": 0,
+      "switches_at_compaction_boundary": 0,
+      "scored_attempts": 1,
+      "median_score_pass_fraction": 0.6442307692307693,
+      "mean_score_pass_fraction": 0.6442307692307693,
+      "median_files_fully_passing": 4,
+      "median_cost_vs_fixed_a": null
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "attempts": [
+    {
+      "provider_tag": "deepinfra/fp8/flex",
+      "task_success": false,
+      "compaction_count": 1,
+      "remaining_agent_calls_after_first_compaction": 1,
+      "median_agent_output_tokens": 45.5,
+      "first_post_cached_tokens": 1536,
+      "first_post_prompt_tokens": 16351,
+      "total_cost_usd": "0.001403992",
+      "wall_time_s": 11.950783459004015,
+      "request_count": 3,
+      "pending_charge_count": 0,
+      "failed_request_count": 0,
+      "pi_error_type": null,
+      "request_limit_reached": false,
+      "actual_models": [
+        "deepseek/deepseek-v4.1-flash-20261017"
+      ],
+      "actual_providers": [
+        "DeepInfra"
+      ],
+      "expected_provider_name": "DeepInfra",
+      "provider_identity_ok": true,
+      "repeat": 0,
+      "arm": "A",
+      "summary_path": "attempts/r00-A/summary.json"
+    }
+  ],
+  "stop_reason": "attempt_invalid_for_calibration",
+  "same_actual_model_across_attempts": true,
+  "resolved_total_cost_usd": "0.001403992"
+}

@@ -1,0 +1,97 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "from_provider": "deepinfra/fp8/flex",
+  "to_provider": "pearl-research/fp8",
+  "margin_usd": "0.00008",
+  "tokens_per_byte": "0.269",
+  "turns": [
+    {
+      "input_delta_tokens": 0,
+      "output_tokens": 74,
+      "stay_cached_fraction": "0.403",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.000",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 1656,
+      "output_tokens": 74,
+      "stay_cached_fraction": "0.701",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.684",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 245,
+      "output_tokens": 99,
+      "stay_cached_fraction": "0.374",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.382",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 536,
+      "output_tokens": 99,
+      "stay_cached_fraction": "0.920",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.923",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 922,
+      "output_tokens": 124,
+      "stay_cached_fraction": "0.949",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.915",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 1092,
+      "output_tokens": 92,
+      "stay_cached_fraction": "0.969",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.950",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 1245,
+      "output_tokens": 100,
+      "stay_cached_fraction": "0.972",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.763",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 1651,
+      "output_tokens": 122,
+      "stay_cached_fraction": "0.935",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.732",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 2080,
+      "output_tokens": 111,
+      "stay_cached_fraction": "0.763",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.634",
+      "switch_cache_write_fraction": "0.000"
+    }
+  ],
+  "prices": {
+    "deepinfra/fp8/flex": {
+      "uncached_input": "0.0000000784",
+      "cached_read": "0.000000002352",
+      "cache_write": "0.0000000784",
+      "output": "0.0000002352",
+      "request": "0"
+    },
+    "pearl-research/fp8": {
+      "uncached_input": "0.00000005",
+      "cached_read": "0.000000003",
+      "cache_write": "0.00000005",
+      "output": "0.0000003",
+      "request": "0"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "created": "2026-12-01T03:56:27.342834+00:00",
+  "task_id": "exercism_structures",
+  "task_spec_sha256": "2dfc2a8fcf869d1467a1ab5b789abbb2dcb65840ac5feae40aa243d3314d0b4e",
+  "task_seed_sha256": "e40186d2c22e8d4ce1b5a5f94ea642463433b57901641025d6d802cfbbcdbcb4",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "provider_a": "deepinfra/fp8/flex",
+  "provider_b": "pearl-research/fp8",
+  "feasibility_manifest_sha256": "d67bde0126ac3713be24f9fca1a7cd8c20665f35e7c68007f490ce9f3c490295",
+  "feasibility_report_sha256": "abe772dead85725924e9728610291d4b5f19afbfef964762b8ff7789cf22756d",
+  "config": {
+    "context_window": 16384,
+    "reserve_tokens": 10000,
+    "max_output_tokens": 2048,
+    "wall_time_s": 900.0,
+    "max_requests": 60,
+    "repeats": 1,
+    "max_pilot_usd": "0.20"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "executed": true,
+  "reconciled_from": "probe-results.jsonl + read-only generation lookups",
+  "endpoints": {
+    "tenstorrent/fp8": {
+      "tool_round_trip": "unknown",
+      "provider_identity": "fail",
+      "model_identity": "unknown",
+      "endpoint_identity_note": "Generation provider_name verifies the provider, not a particular region or variant.",
+      "cache_reads": "unknown",
+      "cache_note": "Positive cache reads required to demonstrate caching; missing or zero reads are inconclusive.",
+      "billing": "unknown",
+      "total_cost_usd": null,
+      "request_count": 2,
+      "compatibility": {
+        "context": "pass",
+        "output_limit": "pass",
+        "parameters": "pass",
+        "prices": "pass"
+      },
+      "error_type": "RuntimeError"
+    },
+    "cloudflare": {
+      "tool_round_trip": "pass",
+      "provider_identity": "pass",
+      "model_identity": "fail",
+      "endpoint_identity_note": "Generation provider_name verifies the provider, not a particular region or variant.",
+      "cache_reads": "pass",
+      "cache_note": "Positive cache reads required to demonstrate caching; missing or zero reads are inconclusive.",
+      "billing": "pass",
+      "total_cost_usd": "0.001246191",
+      "request_count": 5,
+      "compatibility": {
+        "context": "pass",
+        "output_limit": "pass",
+        "parameters": "pass",
+        "prices": "pass"
+      },
+      "error_type": null
+    }
+  },
+  "actual_models": [
+    "deepseek/deepseek-v4.1-flash-20261017"
+  ],
+  "same_actual_model_across_endpoints": false,
+  "ready_for_cache_study": false
+}

@@ -1,0 +1,30 @@
+{
+  "attempts": [
+    {
+      "provider_tag": "deepinfra/fp8/flex",
+      "task_success": true,
+      "compaction_count": 3,
+      "remaining_agent_calls_after_first_compaction": 9,
+      "median_agent_output_tokens": 105,
+      "first_post_cached_tokens": 1536,
+      "first_post_prompt_tokens": 3934,
+      "total_cost_usd": null,
+      "wall_time_s": 60.62163325003348,
+      "request_count": 16,
+      "pending_charge_count": 16,
+      "failed_request_count": 0,
+      "pi_error_type": null,
+      "request_limit_reached": false,
+      "actual_models": [],
+      "actual_providers": [],
+      "expected_provider_name": "DeepInfra",
+      "provider_identity_ok": false,
+      "repeat": 0,
+      "arm": "A",
+      "summary_path": "attempts/r00-A/summary.json"
+    }
+  ],
+  "stop_reason": "pending_billing",
+  "same_actual_model_across_attempts": false,
+  "resolved_total_cost_usd": null
+}

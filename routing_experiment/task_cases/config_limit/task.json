@@ -1,0 +1,6 @@
+{
+  "id": "config_limit",
+  "seed": "seed",
+  "prompt": "Read PROJECT_CONTEXT.md before editing. Fix limits.py so resolve_limit chooses an explicit override first, then the configured value, then the default. Zero is a valid limit, and negative limits must raise ValueError. Keep the function signature. Run the repository tests when you finish.",
+  "check": ["python3", "-m", "unittest", "discover", "-s", "tests", "-q"]
+}

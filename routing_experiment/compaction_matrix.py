@@ -19,6 +19,13 @@ artifact reader, and transcripts are pasted as quoted data in user messages.
 
 No request is sent without ``--execute``. The dry run prints the plan and, with
 ``--price-snapshot``, an itemized cost estimate.
+
+Billable runs (``--execute``) go through the routing gateway, one in-process
+gateway per Pi process, pinned to ``--gateway-provider``: Pi gets a one-run
+local token (never the OpenRouter key) and no host configuration, the
+compaction bridge tags every summary call, every request is journalled with
+its billed cost, and a shared ``--total-cap-usd`` is enforced before every
+dispatch across all processes. Costs in the report come from those journals.
 """
 
 from __future__ import annotations
@@ -26,12 +33,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import secrets
 import shutil
 import tempfile
-from dataclasses import dataclass, field
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Iterable, Iterator, Mapping, Sequence
 
 from .compactbench_pi import PiRpc, _assistant_result, _total_cost
 
@@ -74,6 +84,7 @@ STRATEGIES: dict[str, Strategy] = {s.name: s for s in (
     Strategy("cross-model", "Pi built-in summary written by PI_COMPACTOR_MODEL", extension="cross-model.ts", needs_compactor_env=True),
     Strategy("full-replace", "Pi example: one free-form comprehensive summary", extension="full-replace.ts"),
     Strategy("ledger", "LLM state ledger with explicit statuses, updated in place", extension="ledger.ts"),
+    Strategy("ledger-code", "LLM ledger with coding-agent sections (the SWE-bench ablation's ledger)", extension="ledger-code.ts"),
     Strategy("extractive", "No LLM: CompactBench-style state-sentence extraction", extension="extractive.ts", llm_summary=False),
     Strategy("truncate", "No LLM, no summary: drop history (floor)", extension="truncate.ts", keep_recent_tokens=2000, llm_summary=False),
 )}
@@ -168,16 +179,136 @@ def cycle_prompt(turns: Iterable[Any], first: bool) -> str:
 # Pi process helpers
 # ---------------------------------------------------------------------------
 
-def pi_command(pi_bin: str, model: ModelRef, session_args: Sequence[str], extension: Path | None) -> list[str]:
+def pi_command(pi_bin: str, model: ModelRef, session_args: Sequence[str], extension: Path | None,
+               bridge: Path | None = None) -> list[str]:
     command = [
         pi_bin, "--mode", "rpc", "--approve", *session_args,
         "--no-tools", "--no-mcp", "--no-extensions", "--no-skills",
         "--no-prompt-templates", "--no-context-files",
         "--provider", model.provider, "--model", model.model_id,
     ]
-    if extension is not None:
-        command += ["--extension", str(extension)]  # explicit -e still loads with --no-extensions
+    # Explicit -e still loads with --no-extensions. The bridge must come first:
+    # a strategy's own summary call takes its headers from the open compaction.
+    for ext in (bridge, extension):
+        if ext is not None:
+            command += ["--extension", str(ext)]
     return command
+
+
+class BudgetExhausted(RuntimeError):
+    """The shared total cap cannot fund another Pi process."""
+
+
+class DirectLauncher:
+    """Pi talks to whatever its own configuration points at (offline tests: a local mock). No spend cap."""
+
+    billed = False
+
+    def __init__(self, pi_bin: str, env: Mapping[str, str]) -> None:
+        self.pi_bin, self.env = pi_bin, dict(env)
+        self.charges: list[dict[str, Any]] = []
+
+    @contextmanager
+    def pi(self, label: str, role: str, model: ModelRef, session_args: Sequence[str], extension: Path | None,
+           workdir: Path, timeout_s: float) -> Iterator[PiRpc]:
+        with PiRpc(pi_command(self.pi_bin, model, session_args, extension), workdir, timeout_s, self.env) as rpc:
+            yield rpc
+
+
+def _safe(label: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]+", "_", label)[:80]
+
+
+class GatewayLauncher:
+    """Every Pi process behind its own in-process gateway pinned to one endpoint.
+
+    Every gateway's JournalCostCap reads the shared spend (all process journals
+    under ``root``, in-flight requests counted at the bound) before every
+    dispatch and refuses one that would pass ``total_cap``. Reader processes
+    overlap the idle compactor process, but each Pi process sends one request at
+    a time and the gateways serve one launcher, so the shared total holds.
+    """
+
+    billed = True
+
+    def __init__(self, root: Path, pi_bin: str, model: ModelRef, provider: str, total_cap: Decimal, api_key: str,
+                 summary_max_words: int = 1500, bound: Decimal = Decimal("0.01"), max_requests: int = 200,
+                 context_window: int = 131072, max_output_tokens: int = 8192,
+                 openrouter_base_url: str = "https://openrouter.ai/api/v1") -> None:
+        if not total_cap.is_finite() or total_cap <= 0:
+            raise ValueError("total_cap must be positive")
+        self.root, self.pi_bin, self.model, self.provider = root, pi_bin, model, provider
+        self.total_cap, self.api_key, self.summary_max_words = total_cap, api_key, summary_max_words
+        self.bound, self.max_requests = bound, max_requests
+        self.context_window, self.max_output_tokens = context_window, max_output_tokens
+        self.openrouter_base_url = openrouter_base_url
+        self.charges: list[dict[str, Any]] = []
+        self.exhausted = False
+        self._n = 0
+
+    def spent(self) -> Decimal:
+        from routing_experiment.swebench_runner import journal_spend
+        return sum((journal_spend(p, self.bound) for p in self.root.glob("procs/*/journals/gateway.jsonl")),
+                   Decimal(0))
+
+    @contextmanager
+    def pi(self, label: str, role: str, model: ModelRef, session_args: Sequence[str], extension: Path | None,
+           workdir: Path, timeout_s: float) -> Iterator[PiRpc]:
+        from routing_experiment.swebench_runner import (BRIDGE, RunConfig, billing_summary, gateway_session,
+                                                        write_agent_dir)
+        if model != self.model:
+            raise ValueError("gateway mode serves exactly one model (the compactor model)")
+        remaining = self.total_cap - self.spent()
+        if remaining < 2 * self.bound:
+            self.exhausted = True
+            raise BudgetExhausted("total cap reached")
+        self._n += 1
+        out = self.root / "procs" / f"{self._n:05d}-{_safe(label)}"
+        cfg = RunConfig(manifest=Path("unused.json"), output_dir=out, provider=model.provider, model=model.model_id,
+                        base_url="", api_key_env="ROUTING_GATEWAY_TOKEN", context_window=self.context_window,
+                        max_output_tokens=self.max_output_tokens, gateway_provider=self.provider,
+                        max_usd=self.total_cap,
+                        request_bound_usd=self.bound, max_requests=self.max_requests,
+                        summary_max_words=self.summary_max_words, openrouter_base_url=self.openrouter_base_url)
+        with gateway_session(cfg, out, f"matrix-{self._n}-{secrets.token_hex(4)}", self.api_key,
+                             shared_spent=self.spent) as gw:
+            write_agent_dir(out / "agent", replace(cfg, base_url=gw["origin"] + "/v1"))
+            env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "TMPDIR") if k in os.environ}
+            env.update(PI_CODING_AGENT_DIR=str(out / "agent"), PI_OFFLINE="1", PI_SKIP_VERSION_CHECK="1",
+                       PI_TELEMETRY="0", ROUTING_GATEWAY_TOKEN=gw["token"], ROUTING_RUN_ID=gw["run_id"],
+                       ROUTING_GATEWAY_URL=gw["origin"], PI_SUMMARY_MAX_TOKENS=str(self.max_output_tokens))
+            try:
+                with PiRpc(pi_command(self.pi_bin, model, session_args, extension, bridge=BRIDGE),
+                           workdir, timeout_s, env) as rpc:
+                    yield rpc
+            finally:
+                billing = billing_summary(out, gw["client"], gw["limits"]())
+                by_kind = {"agent": Decimal(0), "compaction": Decimal(0)}
+                for call in billing.get("calls") or []:
+                    if call.get("cost_usd") is not None and call.get("kind") in by_kind:
+                        by_kind[call["kind"]] += Decimal(str(call["cost_usd"]))
+                self.charges.append({
+                    "label": label, "role": role, "folder": out.name,
+                    "total_cost_usd": billing.get("total_cost_usd"),
+                    "agent_cost_usd": str(by_kind["agent"]), "compaction_cost_usd": str(by_kind["compaction"]),
+                    "requests": billing.get("request_count"), "failed_requests": billing.get("failed_request_count"),
+                    "compaction_calls": (billing.get("routing") or {}).get("compaction_calls"),
+                    "actual_providers": billing.get("actual_providers"),
+                    "cost_limit_reached": billing.get("cost_limit_reached")})
+                if billing.get("cost_limit_reached"):
+                    self.exhausted = True
+
+
+def billed_totals(charges: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Sum one row's per-process journal charges by role and call kind."""
+    total = lambda key, role=None: str(sum((Decimal(str(c.get(key) or 0)) for c in charges
+                                            if role is None or c["role"] == role), Decimal(0)))
+    return {"compactor_agent_usd": total("agent_cost_usd", "compactor"),
+            "compactor_compaction_usd": total("compaction_cost_usd", "compactor"),
+            "reader_usd": total("total_cost_usd", "reader"), "total_usd": total("total_cost_usd"),
+            "processes": len(charges), "compaction_calls": sum(c.get("compaction_calls") or 0 for c in charges),
+            "failed_requests": sum(c.get("failed_requests") or 0 for c in charges),
+            "providers": sorted({p for c in charges for p in (c.get("actual_providers") or [])})}
 
 
 def write_settings(workdir: Path, keep_recent_tokens: int) -> None:
@@ -202,10 +333,11 @@ def _sum_costs(values: Iterable[str | None]) -> str | None:
 
 def ask_probes(
     pi_bin: str, reader: ModelRef, snapshot: Path, workdir: Path, probes: Sequence[Any],
-    timeout_s: float, env: Mapping[str, str],
+    timeout_s: float, env: Mapping[str, str], launcher: Any = None, label: str = "reader",
 ) -> dict[str, Any]:
     """Ask probes from a COPY of the checkpoint so each batch sees the same state."""
     _, questions_prompt, load_json_object, score_probe = _compactbench()
+    launcher = launcher or DirectLauncher(pi_bin, env)
     answers: dict[str, Any] = {}
     batch_costs: list[str | None] = []
     usages: list[dict[str, Any] | None] = []
@@ -216,11 +348,13 @@ def ask_probes(
         with tempfile.TemporaryDirectory(prefix="pi-reader-") as tmp:
             copy = Path(tmp) / snapshot.name
             shutil.copy2(snapshot, copy)
-            with PiRpc(pi_command(pi_bin, reader, ["--session", str(copy)], None), workdir, timeout_s, env) as pi:
+            with launcher.pi(f"{label}-q{start}", "reader", reader, ["--session", str(copy)], None,
+                             workdir, timeout_s) as pi:
                 _, events = pi.command("prompt", message=READER_PREAMBLE + questions_prompt(batch))
         text, usage = _assistant_result(events)
         usages.append(usage)
-        batch_costs.append(_cost(usage))
+        # Under the gateway, Pi's model table has zero prices: the billed cost is in the journals.
+        batch_costs.append(None if launcher.billed else _cost(usage))
         parsed = load_json_object(text)
         if parsed is None:
             failed_batches += 1
@@ -236,14 +370,14 @@ def ask_probes(
         "failed_batches": failed_batches,
         "probe_results": [r.model_dump(mode="json") for r in results],
         "reader_usage": usages,
-        "reader_cost_usd": _sum_costs(batch_costs),
+        "reader_cost_usd": None if launcher.billed else _sum_costs(batch_costs),
     }
 
 
 def run_case_strategy(
     case: Any, strategy: Strategy, compactor: ModelRef, readers: Sequence[ModelRef],
     pi_bin: str, timeout_s: float, max_cycles: int | None, compactor_env_model: str | None,
-    chunk_tokens: int = 1500,
+    chunk_tokens: int = 1500, launcher: Any = None,
 ) -> dict[str, Any]:
     # Only cross-model gets a different summarizer; every other LLM strategy must
     # summarize with the compactor model so strategy and model effects stay separate.
@@ -255,6 +389,9 @@ def run_case_strategy(
         env["PI_COMPACTOR_MODEL"] = summary_model
     else:
         compactor_env_model = None
+    launcher = launcher or DirectLauncher(pi_bin, env)
+    first_charge = len(launcher.charges)
+    label = f"{case.case_id}-{strategy.name}"
     cycles = case.cycles[: max_cycles] if max_cycles else case.cycles
     rows: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory(prefix="pi-matrix-") as folder:
@@ -263,8 +400,8 @@ def run_case_strategy(
         sessions = workdir / "sessions"
         snapshots = workdir / "snapshots"
         snapshots.mkdir()
-        command = pi_command(pi_bin, compactor, ["--session-dir", str(sessions)], strategy.extension_path())
-        with PiRpc(command, workdir, timeout_s, env) as pi:
+        with launcher.pi(f"{label}-compactor", "compactor", compactor, ["--session-dir", str(sessions)],
+                         strategy.extension_path(), workdir, timeout_s) as pi:
             for spec in cycles:
                 archive_usages: list[dict[str, Any] | None] = []
                 for index, chunk in enumerate(chunk_turns(spec.turns, chunk_tokens)):
@@ -283,7 +420,8 @@ def run_case_strategy(
                 snapshot = snapshots / f"cycle{spec.cycle}.jsonl"
                 shutil.copy2(session_file, snapshot)
                 reads = [
-                    ask_probes(pi_bin, reader, snapshot, workdir, spec.probes, timeout_s, env)
+                    ask_probes(pi_bin, reader, snapshot, workdir, spec.probes, timeout_s, env, launcher,
+                               f"{label}-c{spec.cycle}")
                     for reader in readers
                 ]
                 compaction_usage = data.get("usage") if isinstance(data.get("usage"), dict) else None
@@ -298,9 +436,11 @@ def run_case_strategy(
                     "archive_prompts": len(archive_usages),
                     "archive_usage": archive_usages,
                     "compaction_usage": compaction_usage,
-                    "agent_cost_usd": _sum_costs(_cost(u) for u in archive_usages),
+                    # Billed costs (gateway) are per process, in the row's "billed" block.
+                    "agent_cost_usd": None if launcher.billed else _sum_costs(_cost(u) for u in archive_usages),
                     # No-LLM strategies make no call, so a missing usage is a true zero there.
-                    "compaction_cost_usd": _cost(compaction_usage) if strategy.llm_summary else "0",
+                    "compaction_cost_usd": None if launcher.billed else (
+                        _cost(compaction_usage) if strategy.llm_summary else "0"),
                     "reads": reads,
                 })
     return {
@@ -310,8 +450,19 @@ def run_case_strategy(
         "strategy": strategy.name,
         "compactor_model": str(compactor),
         "summary_model": compactor_env_model or (str(compactor) if strategy.llm_summary else None),
+        "keep_recent_tokens": strategy.keep_recent_tokens,
+        "extension_sha256": _extension_sha256(strategy),
         "cycles": rows,
+        **({"billed": billed_totals(launcher.charges[first_charge:])} if launcher.billed else {}),
     }
+
+
+def _extension_sha256(strategy: Strategy) -> str | None:
+    import hashlib
+    path = strategy.extension_path()
+    if path is None:
+        return None
+    return hashlib.sha256(path.read_bytes() + (STRATEGY_DIR / "_common.ts").read_bytes()).hexdigest()
 
 
 # ---------------------------------------------------------------------------
@@ -405,6 +556,16 @@ def main(argv: Sequence[str] | None = None) -> None:
                         help="scale reader output tokens (use ~20-50 for reasoning models)")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--execute", action="store_true", help="make billable model requests")
+    parser.add_argument("--gateway-provider", help="BILLABLE: OpenRouter endpoint every request is pinned to")
+    parser.add_argument("--total-cap-usd", type=Decimal, help="hard cap on spend across the whole matrix")
+    parser.add_argument("--env-file", type=Path, help="local .env containing OPENROUTER_API_KEY")
+    parser.add_argument("--raw-dir", type=Path, help="where per-process gateway journals and Pi config go")
+    parser.add_argument("--max-output-tokens", type=int, default=16384,
+                        help="output limit for every call (Pi's maxTokens and the strategies' summary limit); "
+                             "8192 was too small for the ledger prompts, which reason at length first")
+    parser.add_argument("--summary-max-words", type=int, default=1500,
+                        help="ask summaries to stay under this many words (same as the SWE-bench runs; 0: off)")
+    parser.add_argument("--openrouter-base-url", default="https://openrouter.ai/api/v1", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
     cases = load_cases(args.cases_dir, args.max_cases)
@@ -444,22 +605,42 @@ def main(argv: Sequence[str] | None = None) -> None:
         return
     if not compactor or not args.output:
         parser.error("--execute requires --compactor-model and --output")
+    if not args.gateway_provider or args.total_cap_usd is None or args.total_cap_usd <= 0 or not args.raw_dir:
+        parser.error("--execute requires --gateway-provider, a positive --total-cap-usd and --raw-dir")
+    if readers != [compactor]:
+        parser.error("gateway mode serves one model: readers must be the compactor model")
+    if any(s.needs_compactor_env for s in strategies):
+        parser.error("cross-model needs a second model, which the single-model gateway refuses")
     if not shutil.which(args.pi_bin):
         parser.error(f"Pi executable not found: {args.pi_bin}")
+    if args.raw_dir.exists() and any(args.raw_dir.iterdir()):
+        parser.error("--raw-dir exists and is not empty; choose a new one")
+    from routing_experiment.calibration import load_key
+    api_key = load_key(args.env_file) if args.env_file else os.environ.get("OPENROUTER_API_KEY")
+    if not api_key:
+        parser.error("set OPENROUTER_API_KEY or provide --env-file")
+    args.raw_dir.mkdir(parents=True, exist_ok=True)
+    launcher = GatewayLauncher(args.raw_dir.absolute(), args.pi_bin, compactor, args.gateway_provider,
+                               args.total_cap_usd, api_key, summary_max_words=args.summary_max_words,
+                               max_output_tokens=args.max_output_tokens, openrouter_base_url=args.openrouter_base_url)
     journal = args.output.with_suffix(".jsonl")
     if args.output.exists() or journal.exists():
         parser.error("output or journal exists; choose a new path")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     results: list[dict[str, Any]] = []
+    not_run: list[str] = []
     with journal.open("x", encoding="utf-8") as stream:
         for case in cases:
             for strategy in strategies:
+                if launcher.exhausted:
+                    not_run.append(f"{case.case_id}/{strategy.name}")
+                    continue
                 try:
                     row = run_case_strategy(case, strategy, compactor, readers, args.pi_bin,
                                             args.timeout_seconds, args.max_cycles, args.summary_model,
-                                            args.chunk_tokens)
-                except Exception as exc:  # keep going; record the failure
-                    row = {"case_id": case.case_id, "strategy": strategy.name, "error": str(exc)[:2000]}
+                                            args.chunk_tokens, launcher=launcher)
+                except Exception as exc:  # keep going; record the failure by type only (no free-form text)
+                    row = {"case_id": case.case_id, "strategy": strategy.name, "error": type(exc).__name__}
                 results.append(row)
                 stream.write(json.dumps(row, default=str) + "\n")
                 stream.flush()
@@ -467,14 +648,21 @@ def main(argv: Sequence[str] | None = None) -> None:
                     f"{r['reader_model']}={r['score']:.2f}" for c in row.get("cycles", [])[-1:] for r in c["reads"]
                     if r["score"] is not None
                 ]
-                print(f"{case.case_id} {strategy.name}: {row.get('error') or 'final-cycle ' + ' '.join(scores)}")
+                print(f"{case.case_id} {strategy.name}: {row.get('error') or 'final-cycle ' + ' '.join(scores)}"
+                      f"  spent=${launcher.spent():.4f}", flush=True)
     report = {
         "protocol": "CompactBench v0.3 cases through real Pi compaction; readers branch from a copied session checkpoint",
         "compactor_model": str(compactor),
         "reader_models": [str(r) for r in readers],
         "summary_model": args.summary_model,
         "strategies": [s.name for s in strategies],
-        "cost_source": "Pi usage estimates from model price tables; reconcile with provider billing",
+        "gateway_provider": args.gateway_provider,
+        "summary_max_words": args.summary_max_words,
+        "max_output_tokens": args.max_output_tokens,
+        "total_cap_usd": str(args.total_cap_usd),
+        "billed_total_usd": str(launcher.spent()),
+        "not_run_budget": not_run,
+        "cost_source": "gateway journals: OpenRouter inline cost per request (per-row 'billed' block)",
         "results": results,
     }
     with args.output.open("x", encoding="utf-8") as stream:

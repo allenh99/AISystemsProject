@@ -46,6 +46,10 @@ def usage_fields(usage: Mapping[str, Any] | None) -> dict[str, Any]:
         "completion_tokens": usage.get("completion_tokens"),
         "cached_tokens": details.get("cached_tokens"),
         "cache_write_tokens": details.get("cache_write_tokens"),
+        # OpenRouter puts the exact charge in usage.cost; it matched the delayed
+        # /generation lookup on 306/306 agent calls, so it can stand in for it.
+        "inline_cost_usd": (str(usage["cost"]) if isinstance(usage.get("cost"), (int, float))
+                            and not isinstance(usage.get("cost"), bool) else None),
     }
 
 

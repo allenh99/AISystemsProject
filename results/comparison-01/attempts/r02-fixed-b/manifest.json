@@ -1,0 +1,25 @@
+{
+  "created": "2026-12-01T05:28:31.281074+00:00",
+  "run_id": "config_limit_split-fixed-3c30ca6fe779",
+  "task_id": "config_limit_split",
+  "task_spec_sha256": "742e803f87229033db8069d0b0b77fbab5678ce86d680e50d77dc98e7b3328cc",
+  "task_seed_sha256": "5532d78c1493136d614c1b868f9d8099278f27fce94471082d740cd688fec228",
+  "prompt_sha256": "0a82bd5fce535b4931c87dd0934f0a0d0974d0dba4d8146cf99b86d661d406d6",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "policy": "fixed",
+  "initial_provider": "deepinfra/fp8/flex",
+  "pi_bin": "pi",
+  "bridge_sha256": "82b3d9c217a95a1260d50d5b5bcf7f5a6e1939956f63ce88c3a01ed35d55fc1c",
+  "tools": "read,bash,edit,write",
+  "thinking": "off",
+  "compaction": {
+    "strategy": "pi-default",
+    "enabled": true,
+    "keepRecentTokens": 0,
+    "reserveTokens": 10000,
+    "effectiveContextWindow": 16384
+  },
+  "max_output_tokens": 2048,
+  "wall_time_limit_s": 420.0,
+  "model_request_limit": 24
+}

@@ -1,0 +1,61 @@
+{
+  "attempts": [
+    {
+      "provider_tag": "deepinfra/fp8/flex",
+      "task_success": true,
+      "compaction_count": 3,
+      "remaining_agent_calls_after_first_compaction": 6,
+      "median_agent_output_tokens": 102.5,
+      "first_post_cached_tokens": 1536,
+      "first_post_prompt_tokens": 4013,
+      "total_cost_usd": "0.003296535",
+      "wall_time_s": 57.971779500017874,
+      "request_count": 13,
+      "pending_charge_count": 0,
+      "failed_request_count": 0,
+      "pi_error_type": null,
+      "request_limit_reached": false,
+      "actual_models": [
+        "deepseek/deepseek-v4.1-flash-20261017"
+      ],
+      "actual_providers": [
+        "DeepInfra"
+      ],
+      "expected_provider_name": "DeepInfra",
+      "provider_identity_ok": true,
+      "repeat": 0,
+      "arm": "A",
+      "summary_path": "attempts/r00-A/summary.json"
+    },
+    {
+      "provider_tag": "pearl-research/fp8",
+      "task_success": true,
+      "compaction_count": 3,
+      "remaining_agent_calls_after_first_compaction": 6,
+      "median_agent_output_tokens": 106.0,
+      "first_post_cached_tokens": 1536,
+      "first_post_prompt_tokens": 4199,
+      "total_cost_usd": "0.002914830",
+      "wall_time_s": 40.58156650001183,
+      "request_count": 13,
+      "pending_charge_count": 0,
+      "failed_request_count": 0,
+      "pi_error_type": null,
+      "request_limit_reached": false,
+      "actual_models": [
+        "deepseek/deepseek-v4.1-flash-20261017"
+      ],
+      "actual_providers": [
+        "Pearl Research"
+      ],
+      "expected_provider_name": "Pearl Research",
+      "provider_identity_ok": true,
+      "repeat": 0,
+      "arm": "B",
+      "summary_path": "attempts/r00-B/summary.json"
+    }
+  ],
+  "stop_reason": null,
+  "same_actual_model_across_attempts": true,
+  "resolved_total_cost_usd": "0.006211365"
+}

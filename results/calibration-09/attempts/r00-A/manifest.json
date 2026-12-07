@@ -1,0 +1,25 @@
+{
+  "created": "2026-12-01T04:10:30.838030+00:00",
+  "run_id": "exercism_games-fixed-0c1fb98a6b09",
+  "task_id": "exercism_games",
+  "task_spec_sha256": "a1a3020b69ef6da25cd3eebd5fcbf513950ff56571d863e4115f96a634f361b7",
+  "task_seed_sha256": "3d0f56de8c95fe51c5b81fbecbfcf7da31b3c2e1f4d22956f63a5ce9220802b7",
+  "prompt_sha256": "4df145305f68c738cdecd0fe336cf75a76546d07cf4dba38741111de0b292b67",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "policy": "fixed",
+  "initial_provider": "deepinfra/fp8/flex",
+  "pi_bin": "pi",
+  "bridge_sha256": "82b3d9c217a95a1260d50d5b5bcf7f5a6e1939956f63ce88c3a01ed35d55fc1c",
+  "tools": "read,bash,edit,write",
+  "thinking": "off",
+  "compaction": {
+    "strategy": "pi-default",
+    "enabled": true,
+    "keepRecentTokens": 0,
+    "reserveTokens": 10000,
+    "effectiveContextWindow": 16384
+  },
+  "max_output_tokens": 2048,
+  "wall_time_limit_s": 900.0,
+  "model_request_limit": 60
+}

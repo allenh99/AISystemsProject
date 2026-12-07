@@ -1,0 +1,89 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "from_provider": "crusoe/fp8",
+  "to_provider": "deepinfra/fp8/flex",
+  "margin_usd": "0.00008",
+  "tokens_per_byte": "0.269",
+  "turns": [
+    {
+      "input_delta_tokens": 0,
+      "output_tokens": 74,
+      "stay_cached_fraction": "0.183",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.000",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 1656,
+      "output_tokens": 74,
+      "stay_cached_fraction": "0.452",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.706",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 250,
+      "output_tokens": 81,
+      "stay_cached_fraction": "0.389",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.366",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 527,
+      "output_tokens": 112,
+      "stay_cached_fraction": "0.733",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.932",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 830,
+      "output_tokens": 124,
+      "stay_cached_fraction": "0.930",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.927",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 1018,
+      "output_tokens": 92,
+      "stay_cached_fraction": "0.753",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.958",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 1180,
+      "output_tokens": 89,
+      "stay_cached_fraction": "0.926",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.952",
+      "switch_cache_write_fraction": "0.000"
+    },
+    {
+      "input_delta_tokens": 1594,
+      "output_tokens": 136,
+      "stay_cached_fraction": "0.936",
+      "stay_cache_write_fraction": "0.000",
+      "switch_cached_fraction": "0.950",
+      "switch_cache_write_fraction": "0.000"
+    }
+  ],
+  "prices": {
+    "crusoe/fp8": {
+      "uncached_input": "0.0000001885",
+      "cached_read": "0.00000000455",
+      "cache_write": "0.0000001885",
+      "output": "0.00000078",
+      "request": "0"
+    },
+    "deepinfra/fp8/flex": {
+      "uncached_input": "0.0000000784",
+      "cached_read": "0.000000002352",
+      "cache_write": "0.0000000784",
+      "output": "0.0000002352",
+      "request": "0"
+    }
+  }
+}

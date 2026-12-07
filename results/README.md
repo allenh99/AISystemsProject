@@ -12,9 +12,9 @@ Pi session copies, and per-arm Pi config stay on the machine that ran them
 
 | Tracked file | Written by | Contents |
 | --- | --- | --- |
-| `manifest.json` | feasibility, phase1 | Run settings, versions, model/endpoints, capture time |
+| `manifest.json` | feasibility, phase1, calibration | Run settings, model/endpoints, task hashes, capture time |
 | `endpoint-snapshot.json` | feasibility | Raw OpenRouter endpoint list and prices on the run date |
-| `summary.json` | feasibility, phase1 | Checks or per-arm results, switch penalties, totals, problems |
+| `summary.json` | feasibility, phase1, calibration | Checks or per-arm results, switch penalties, task outcome, charges |
 | `summary-reconciled.json` | `phase1 --summarize` | Summary recomputed after late billing reconciliation |
 | `report.json` | compaction_matrix, compactbench_pi | Per-case/strategy scores and costs (name `--output` `report.json`) |
 | `*.csv` | `export_csv` | Tidy tables for plotting, derived from the summaries above |
@@ -63,6 +63,7 @@ The plan's cost-versus-wall-time figure needs Phase 2 task runs; nothing exports
 | Endpoint discovery | `--output-dir` | `results/discovery-NN/` |
 | Provider feasibility | `--output-dir` | `results/feasibility-NN/` |
 | Phase 1 paired continuations | `--output-dir` | `results/phase1-NN/` |
+| Fixed-provider coding-task calibration | `--output-dir` | `results/calibration-NN/` |
 | Compaction matrix | `--output` | `results/matrix-NN/report.json` |
 | Gateway runs (manual or Phase 2) | `--journal` | `results/<task>-<policy>-NN/journal.jsonl` (raw, untracked) |
 
