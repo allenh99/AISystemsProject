@@ -23,7 +23,7 @@ Assumptions: cache hit rate is the workload's recorded one on every provider;
 latency per request is TTFT + output / throughput (no prefill term for large
 uncached prompts); compaction calls are cold on both providers. Latency comes
 from OpenRouter's 30-minute endpoint statistics (p50) unless measured values are
-given, and those statistics are rough (see docs/report/report.tex).
+given, and those statistics are rough (see the final report).
 
 Usage: python -m routing_experiment.pair_frontier --snapshot results/endpoint-survey-2026-12-03/endpoint-snapshot.json
 """

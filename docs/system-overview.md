@@ -9,7 +9,7 @@ The repository supplies provider checks, a live routing gateway, compaction
 instrumentation, fixed and compaction-aware routing policies, a coding-task
 harness, and the SWE-bench runner used for the paired comparisons.
 
-See the [report](report/report.tex) for the study and its results, and the [routing README](../routing_experiment/README.md)
+The final report (submitted separately) describes the study and its results. See the [routing README](../routing_experiment/README.md)
 for commands, configuration, and operational limits.
 
 ## Architecture
