@@ -5,11 +5,9 @@ compaction can reduce the cost of a coding-agent task without reducing task
 success. The experiment should use the same exact model at both providers so
 that provider routing, rather than model capability, is the main variable.
 
-The repository currently supplies provider checks, a live routing gateway,
-compaction instrumentation, baseline policies, and a small coding-task harness.
-**The adaptive policy can make a forecast-based boundary decision, but its
-forecasts still need calibration and the repeated coding-task comparison has
-not yet been automated.**
+The repository supplies provider checks, a live routing gateway, compaction
+instrumentation, fixed and compaction-aware routing policies, a coding-task
+harness, and the SWE-bench runner used for the paired comparisons.
 
 See the [report](report/report.tex) for the study and its results, and the [routing README](../routing_experiment/README.md)
 for commands, configuration, and operational limits.
@@ -160,7 +158,7 @@ Count one resolved charge per request. Keep unknown charges visible and include
 compaction, retries, and failed attempts in task cost. Gateway response durations
 exclude tool execution. The coding-task harness measures total wall time separately.
 
-## Supporting diagnostics and remaining work
+## Supporting diagnostics
 
 The older [request replay runner](../routing_experiment/core.py) compares supplied
 request snapshots across candidates. Its `post_compaction` label does not create
@@ -178,14 +176,6 @@ a fresh synthetic repository snapshot and checks whether its tests pass. The
 each fixed provider with native automatic `pi-default` compaction and resolved
 generation charges. This pilot is a small calibration check, not the repeated
 adaptive-policy comparison.
-
-To complete the experiment, the remaining work is to:
-
-- Finish a valid two-provider coding-task calibration pilot.
-- Calibrate the adaptive policy's frozen forecasts and margin.
-- Add more representative coding tasks and validate their outcome checks.
-- Run repeated, randomized policy comparisons and analyze cost, success, cache
-  behavior, and completion time against both sticky and cheaper fixed routing.
 
 Offline tests cover the protocol, state transitions, routing, streaming, and
 billing behavior using fake servers and Pi hooks. They establish implementation
