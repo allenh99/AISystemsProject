@@ -14,3 +14,5 @@ results/**
 !results/**/report.json
 !results/**/*.csv
 .env
+# The final report is submitted separately, not kept in the repo.
+docs/report/
