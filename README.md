@@ -1,6 +1,11 @@
 # Compaction-Aware Provider Switching
 
-This repository holds a cost-first experiment skeleton for comparing language models or two providers serving the same model. The study and its results are written up in the final report, which is submitted separately.
+CS6501 - AI Systems
+Allen Huo & Evan Zhang
+
+This repository contains the code for our final project, *Compaction-Aware Routing for Long-Running Coding Agents*, for CS6501: AI Systems (Fall 2026) at the University of Virginia.
+
+It holds a cost-first experiment skeleton for comparing language models or two providers serving the same model. It is based on the [experiment plan](compaction-aware-routing-experiment-plan.md).
 
 Read the [system overview](docs/system-overview.md) for the architecture, request flow, compaction handling, policies, and how the code supports the experiment.
 
